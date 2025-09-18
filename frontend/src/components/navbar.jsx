@@ -1,0 +1,150 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { useAuth } from '../context/authContext';
+
+// --- Custom Hook ---
+// Aa hook dropdown ni bahar click thay to tene band karva mate chhe. (UX Improvement)
+const useDetectOutsideClick = (el, initialState) => {
+    const [isActive, setIsActive] = useState(initialState);
+    
+    useEffect(() => {
+        const onClick = e => {
+            if (el.current !== null && !el.current.contains(e.target)) {
+                setIsActive(!isActive);
+            }
+        };
+
+        if (isActive) {
+            window.addEventListener('click', onClick);
+        }
+
+        return () => {
+            window.removeEventListener('click', onClick);
+        };
+    }, [isActive, el]);
+
+    return [isActive, setIsActive];
+};
+
+
+// --- Icon Components ---
+// SVGs ne alag components ma muki didha, jethi main component clean rahe.
+const CartIcon = () => (
+    <svg className="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path>
+    </svg>
+);
+const ProfileIcon = () => (
+    <svg className="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A11.955 11.955 0 0112 15c2.486 0 4.779.755 6.879 2.046M15 10a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
+);
+const LogoIcon = () => (
+    <svg className="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path>
+    </svg>
+);
+
+// --- Child Components ---
+
+const Logo = () => {
+    const navigate = useNavigate();
+    return (
+        <div className="flex items-center space-x-2 cursor-pointer" onClick={() => navigate('/')}>
+            <LogoIcon />
+            <span className="text-xl font-bold text-gray-800">LocalKart</span>
+        </div>
+    );
+};
+
+const Navigation = ({ user }) => {
+    const navLinks = [
+        { path: "/", label: "Home", style: "text-gray-800 font-medium hover:text-blue-600" },
+        { path: "/categories", label: "Categories", style: "text-gray-600 hover:text-blue-600" },
+        { path: "/products", label: "Products", style: "text-gray-600 hover:text-blue-600" },
+        { path: "/contact", label: "Contact", style: "text-gray-600 hover:text-blue-600" },
+    ];
+
+    return (
+        <nav className="hidden md:flex items-center space-x-8">
+            {navLinks.map(link => (
+                <Link key={link.path} to={link.path} className={link.style}>{link.label}</Link>
+            ))}
+            {user?.role === 'SELLER' && (
+                <Link to="/SellerDashboard" className="text-gray-600 hover:text-blue-600">Seller Dashboard</Link>
+            )}
+        </nav>
+    );
+};
+
+const ProfileDropdown = ({ onLogout }) => {
+    const navigate = useNavigate();
+    return (
+        <div className="absolute right-0 mt-2 w-40 bg-white border rounded-lg shadow-lg py-2">
+            <button
+                onClick={() => navigate('/profile')}
+                className="block w-full text-left px-4 py-2 hover:bg-gray-100"
+            >
+                My Profile
+            </button>
+            <button
+                onClick={onLogout}
+                className="block w-full text-left px-4 py-2 text-red-600 hover:bg-gray-100"
+            >
+                Logout
+            </button>
+        </div>
+    );
+};
+
+const UserActions = ({ user, onLogout }) => {
+    const navigate = useNavigate();
+    const dropdownRef = useRef(null);
+    const [showProfileMenu, setShowProfileMenu] = useDetectOutsideClick(dropdownRef, false);
+
+    const handleLogout = () => {
+        onLogout();
+        setShowProfileMenu(false);
+    };
+
+    if (user) {
+        return (
+            <div className="flex items-center space-x-4">
+                <button onClick={() => navigate('/cart')} className="relative p-2 rounded-full hover:bg-gray-100 transition" title="Cart">
+                    <CartIcon />
+                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full px-1.5 py-0.5">3</span>
+                </button>
+                <div className="relative" ref={dropdownRef}>
+                    <button onClick={() => setShowProfileMenu(!showProfileMenu)} className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center hover:ring-2 hover:ring-blue-400 transition" title="Profile">
+                        <ProfileIcon />
+                    </button>
+                    {showProfileMenu && <ProfileDropdown onLogout={handleLogout} />}
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex items-center space-x-4">
+            <button onClick={() => navigate('/login')} className="px-4 py-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition">Login</button>
+            <button onClick={() => navigate('/signup')} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">Sign Up</button>
+        </div>
+    );
+};
+
+
+// --- Main Navbar Component ---
+// Have main component ekdam clean chhe ane layout arrange karvanu j kaam kare chhe.
+const Navbar = () => {
+    const { user, logout } = useAuth();
+
+    return (
+        <header className="py-4 px-6 md:px-12 lg:px-24 flex items-center justify-between bg-white shadow-sm sticky top-0 z-50">
+            <Logo />
+            <Navigation user={user} />
+            <UserActions user={user} onLogout={logout} />
+        </header>
+    );
+};
+
+export default Navbar;

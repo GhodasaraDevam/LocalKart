@@ -1,0 +1,355 @@
+import bcrypt from 'bcrypt';
+import prisma from '../prisma/client.js';
+import { sendOtpEmail } from '../utils/sendotp.js';
+import jwt from 'jsonwebtoken';
+import { getProfile, updateProfile } from '../controllers/profilecontroller.js';
+
+// In-memory stores (use Redis in production)
+const emailOtpStore = new Map();
+const phoneOtpStore = new Map();
+
+// Helper functions
+const generateOtp = () => Math.floor(100000 + Math.random() * 900000).toString();
+
+// OTP REQUEST HANDLERS
+export const requestSignupOtp = async (req, res) => {
+  const { email, phone, password, role } = req.body;
+
+  // Validate required fields
+  if (!password || !role) {
+    return res.status(400).json({ message: 'Password and role are required' });
+  }
+
+  // Check if either email or phone is provided
+  if (!email && !phone) {
+    return res.status(400).json({ message: 'Email or phone number is required' });
+  }
+
+  // Check for existing user
+  if (email) {
+    const existingEmail = await prisma.user.findUnique({ where: { email } });
+    if (existingEmail) return res.status(409).json({ message: 'Email already registered' });
+  }
+
+  if (phone) {
+    const existingPhone = await prisma.user.findFirst({ where: { phone } });
+    if (existingPhone) return res.status(409).json({ message: 'Phone already registered' });
+  }
+
+  const otp = generateOtp();
+  const identifier = email || phone;
+  const store = email ? emailOtpStore : phoneOtpStore;
+
+  store.set(identifier, {
+    otp,
+    expiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes
+    data: { email, phone, password, role }
+  });
+
+  try {
+    if (email) {
+      // await sendOtpEmail(email, otp);   // send the otp in email
+      console.log(`Email OTP for ${email}: ${otp}`);
+    } else {
+      console.log(`SMS OTP for ${phone}: ${otp}`);
+    }
+
+    res.json({ message: 'OTP sent' });
+  } catch (error) {
+    console.error('OTP send failed', error);
+    res.status(500).json({ message: 'Failed to send OTP' });
+  }
+};
+
+export const verifySignupOtp = async (req, res) => {
+  const { identifier, otp } = req.body;
+
+  // Determine if identifier is email or phone
+  const isEmail = identifier.includes('@');
+  const store = isEmail ? emailOtpStore : phoneOtpStore;
+  const record = store.get(identifier);
+
+  if (!record) {
+    return res.status(400).json({ message: 'No OTP request found' });
+  }
+
+  if (record.expiresAt && Date.now() > record.expiresAt) {
+    store.delete(identifier);
+    return res.status(400).json({ message: 'OTP expired' });
+  }
+
+  if (record.otp !== otp) {
+    return res.status(400).json({ message: 'Invalid OTP' });
+  }
+
+  const { email, phone, password, role } = record.data;
+
+  try {
+    // Store password as plain text as requested
+    const plainPassword = password;
+
+    const user = await prisma.user.create({
+      data: {
+        name: 'User',
+        email: email || null,
+        phone: phone || null,
+        password: plainPassword,
+        role: role.toUpperCase(),
+      }
+    });
+
+    store.delete(identifier);
+
+    // Generate JWT token for immediate login - using 'id' for consistency
+    const token = jwt.sign(
+      { id: user.id, role: user.role, email: user.email, phone: user.phone },
+      process.env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.json({
+      message: 'User created',
+      userId: user.id,
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role
+      }
+    });
+  } catch (error) {
+    console.error('Error creating user:', error);
+    res.status(500).json({ message: 'Error creating user' });
+  }
+};
+
+// LOGIN HANDLER
+export const login = async (req, res) => {
+  try {
+    let { email, phone, password } = req.body;
+
+    console.log("--- Login Attempt Received ---");
+    console.log("Request Body:", req.body);
+
+    if (!password) {
+      return res.status(400).json({ message: 'Password is required' });
+    }
+    if (!email && !phone) {
+      return res.status(400).json({ message: 'Email or phone is required' });
+    }
+
+    let identifier;
+    let whereCondition;
+
+    if (email) {
+      identifier = email.trim().toLowerCase();
+      whereCondition = { email: identifier };
+      console.log(`Attempting to find user by email: "${identifier}"`);
+    } else {
+      identifier = phone.trim();
+      whereCondition = { phone: identifier };
+      console.log(`Attempting to find user by phone: "${identifier}"`);
+    }
+
+    const user = await prisma.user.findUnique({
+      where: whereCondition
+    });
+
+    console.log("Prisma Query Result:", user);
+
+    if (!user) {
+      console.log("DEBUG: User nathi malyo, ahiya thi return.");
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    // Password verification using plain text comparison
+    console.log("DEBUG: Verifying password (plain text)");
+    if (password !== user.password) {
+      console.log("DEBUG: Password verification failed");
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    // Jo password match thai gayo to j code aagal vadhse
+    console.log("DEBUG: Password barabar chhe. Have token banavva jaav chu.");
+
+    const token = jwt.sign(
+      { id: user.id, role: user.role, email: user.email },
+      process.env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    console.log("DEBUG: Token bani gayo. Have cookie set karva jaav chu.");
+
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    console.log("✅✅✅ DEBUG: Cookie set karvano command aapi didho chhe.");
+
+    res.status(200).json({
+      message: 'Login successful',
+      token: token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+      }
+    });
+
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({ message: 'Server error during login' });
+  }
+};
+
+export const signup = async (req, res) => {
+  try {
+    const { email, password, userType, phone } = req.body;
+
+    // Validate input
+    if (!email || !password || !userType) {
+      return res.status(400).json({ message: 'Email, password, and user type are required.' });
+    }
+
+    const existingUser = await prisma.user.findFirst({
+      where: { OR: [{ email }, { phone }] }
+    });
+
+    if (existingUser) {
+      return res.status(409).json({ message: 'User with this email or phone already exists' });
+    }
+
+    // Store password as plain text as requested
+    const plainPassword = password;
+
+    const newUser = await prisma.user.create({
+      data: {
+        name: 'New User', // You can get this from the request body
+        email: email,
+        password: plainPassword, // Store plain password
+        role: userType.toUpperCase(),
+        phone: phone || null,
+      }
+    });
+
+    // You can also generate a token here and log the user in immediately
+    res.status(201).json({ message: 'User created successfully', userId: newUser.id });
+  } catch (error) {
+    console.error('Signup error:', error);
+    res.status(500).json({ message: 'Server error during signup' });
+  }
+};
+
+// PHONE OTP HANDLERS (Alternative flow)
+export const requestPhoneOtp = async (req, res) => {
+  const { phone } = req.body;
+  if (!phone) return res.status(400).json({ message: 'Phone is required' });
+
+  const otp = generateOtp();
+  phoneOtpStore.set(phone, {
+    otp,
+    expiresAt: Date.now() + 10 * 60 * 1000 // 10 minutes
+  });
+
+  console.log(`OTP for ${phone}: ${otp}`);
+  res.json({ message: 'OTP sent' });
+};
+
+export const verifyPhoneOtp = async (req, res) => {
+  const { phone, otp, password, role } = req.body;
+
+  if (!phone || !otp || !password || !role) {
+    return res.status(400).json({ message: 'All fields are required' });
+  }
+
+  const record = phoneOtpStore.get(phone);
+  if (!record || record.otp !== otp) {
+    return res.status(400).json({ message: 'Invalid OTP' });
+  }
+
+  // Check if user already exists
+  const existingUser = await prisma.user.findFirst({ where: { phone } });
+  if (existingUser) {
+    return res.status(400).json({ message: 'Phone already registered' });
+  }
+
+  try {
+    // Store password as plain text as requested
+    const plainPassword = password;
+
+    const newUser = await prisma.user.create({
+      data: {
+        name: 'User',
+        phone,
+        password: plainPassword,
+        role: role.toUpperCase(),
+      }
+    });
+
+    phoneOtpStore.delete(phone);
+
+    // Generate JWT token - using 'id' for consistency
+    const token = jwt.sign(
+      { id: newUser.id, role: newUser.role, phone: newUser.phone },
+      process.env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.json({
+      message: 'Signup successful',
+      userId: newUser.id,
+      token
+    });
+  } catch (error) {
+    console.error('Signup error:', error);
+    res.status(500).json({ message: 'Signup failed' });
+  }
+};
+
+// GOOGLE OAUTH
+export const OAuthCallback = (req, res) => {
+  if (!req.user) {
+    return res.send(`
+      <script>
+        window.opener?.postMessage({ error: "Google login failed" }, "http://localhost:5173");
+        window.close();
+      </script>
+    `);
+  }
+
+  const token = jwt.sign(
+    { userId: req.user.id, role: req.user.role },
+    process.env.JWT_SECRET,
+    { expiresIn: "7d" }
+  );
+
+  res.cookie("token", token, {
+    httpOnly: true,
+    secure: false, // set true with HTTPS
+    sameSite: "lax",
+  });
+
+  const userData = {
+    id: req.user.id,
+    name: req.user.name,
+    email: req.user.email,
+    role: req.user.role
+  };
+
+  res.send(`
+    <script>
+      window.opener.postMessage({
+        user: ${JSON.stringify(userData)},
+        token: "${token}"
+      }, "http://localhost:5173");
+      window.close();
+    </script>
+  `);
+};

@@ -1,0 +1,122 @@
+// authRoutes.js
+
+import express from 'express';
+import passport from 'passport';
+import upload from '../middlewares/multer.js'; // <-- AA LINE ADD KARO
+
+
+import {
+  signup,
+  login,
+  requestSignupOtp,
+  verifySignupOtp,
+  OAuthCallback,
+  requestPhoneOtp,
+  verifyPhoneOtp,
+} from '../controllers/authController.js';
+
+import { getProfile, updateProfile } from '../controllers/profilecontroller.js';
+
+import {
+  createShop,
+  addCategory,
+  addProduct,
+  getSellerProducts,
+  getSellerShop,
+} from "../controllers/sellerController.js";
+
+import { verifyToken, isSeller } from "../middlewares/authMiddleware.js";
+
+import { createCategory } from '../controllers/categoryController.js';
+
+import {
+  getAllCategories,
+  getAllProducts,
+  getProductsByCategory,
+  getProductById
+} from "../controllers/buyerController.js";
+
+import {
+  addToCart,
+  getCartItems,
+  removeFromCart,
+  checkout,
+  debugAllCartItems
+} from "../controllers/cartController.js";
+
+import {
+  getSellerOrders,
+  updateOrderStatus
+} from "../controllers/sellerOrderController.js";
+
+const router = express.Router();
+
+// ----------------- AUTH -----------------
+router.post('/signup', signup);
+router.post('/login', login);
+router.post('/request-signup-otp', requestSignupOtp);
+router.post('/verify-signup-otp', verifySignupOtp);
+router.post('/request-phone-otp', requestPhoneOtp);
+router.post('/verify-phone-otp', verifyPhoneOtp);
+
+// Google OAuth login
+router.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
+router.get(
+  '/auth/google/callback',
+  passport.authenticate('google', { session: false, failureRedirect: '/login' }),
+  OAuthCallback
+);
+
+// ----------------- PROFILE -----------------
+router.get('/profile/:id', getProfile);
+router.put('/profile/:id', updateProfile);
+
+// ----------------- PROTECTED SELLER ROUTES -----------------
+
+// Create shop
+router.post("/shop", verifyToken, isSeller, createShop);
+
+// Add category
+router.post("/category", verifyToken, isSeller,upload.single('image'), addCategory);
+
+// Add product
+router.post("/product", verifyToken, isSeller,upload.single('image'), addProduct);
+
+// Get seller shop info
+router.get("/seller/shop", verifyToken, isSeller, getSellerShop);
+
+// Get all seller products
+router.get("/seller/products", verifyToken, isSeller, getSellerProducts);
+
+// ----------------- BUYER ROUTES -----------------
+
+// Get all categories
+router.get("/categories", getAllCategories);
+
+// Get all products (public route)
+router.get("/products", getAllProducts);
+
+// Get products by category
+router.get("/products/category/:categoryId", getProductsByCategory);
+
+// Get product details (this should be after the category route)
+router.get("/products/:id", getProductById);
+
+// ----------------- CART ROUTES -----------------
+router.post("/cart/add", verifyToken, addToCart);
+router.get("/cart", verifyToken, getCartItems);
+router.delete("/cart/:id", verifyToken, removeFromCart);
+
+// Checkout
+router.post("/checkout", verifyToken, checkout);
+
+// DEBUG: Get all cart items (temporary endpoint for debugging)
+router.get("/debug/cart/all", debugAllCartItems);
+
+// ----------------- SELLER ORDERS -----------------
+router.get("/seller/orders", verifyToken, getSellerOrders);
+
+// Update status of an order item
+router.put("/orders/:orderItemId/status", verifyToken, updateOrderStatus);
+
+export default router;
