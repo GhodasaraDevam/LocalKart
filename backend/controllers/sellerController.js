@@ -2,33 +2,75 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 // Create a new shop
+// Aa function have name sathe address, pincode, city, state pan save karshe.
 export const createShop = async (req, res) => {
   try {
-    const { name, pincode } = req.body;
-    // authMiddleware માંથી યુઝરની ID મેળવો
-    const ownerId = req.user.id; 
+    const ownerId = req.user.id;
+    const { name, pincode, address, city, state } = req.body;
 
-    // તપાસો કે આ યુઝર માટે દુકાન પહેલેથી અસ્તિત્વમાં છે કે નહીં
-    const existingShop = await prisma.shop.findUnique({
-      where: { ownerId: ownerId },
+    // Check karo ke user pehlethi j shop no malik chhe ke nahi
+    const existingShop = await prisma.shop.findFirst({
+      where: { ownerId },
     });
 
     if (existingShop) {
-      return res.status(400).json({ error: "Shop already exists for this user" });
+      return res.status(400).json({ error: "You already own a shop." });
     }
 
-    const shop = await prisma.shop.create({
+    // Navi shop banavo
+    const newShop = await prisma.shop.create({
       data: {
         name,
-        pincode: pincode || "000000", // જો પિનકોડ ન હોય તો ડિફોલ્ટ
-        ownerId: ownerId,
+        pincode,
+        address,
+        city,
+        state,
+        ownerId, // Shop ne user sathe jodo
       },
     });
 
-    res.status(201).json({ message: "Shop created successfully", shop });
+    res.status(201).json({ message: "Shop created successfully!", shop: newShop });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Failed to create shop" });
+    console.error("Error creating shop:", error);
+    res.status(500).json({ error: "Failed to create shop." });
+  }
+};
+
+
+// UPDATE SHOP DETAILS (NEW FUNCTION)
+// Aa navo function shop ni details ne update karva mate chhe.
+export const updateShop = async (req, res) => {
+  try {
+    const ownerId = req.user.id;
+    const { name, pincode, address, city, state } = req.body;
+
+    // User ni shop ne ownerId thi shodho
+    const shopToUpdate = await prisma.shop.findFirst({
+      where: { ownerId },
+    });
+
+    if (!shopToUpdate) {
+      return res.status(404).json({ error: "Shop not found." });
+    }
+
+    // Shop ni details update karo
+    const updatedShop = await prisma.shop.update({
+      where: {
+        id: shopToUpdate.id,
+      },
+      data: {
+        name,
+        pincode,
+        address,
+        city,
+        state,
+      },
+    });
+
+    res.status(200).json({ message: "Shop updated successfully!", shop: updatedShop });
+  } catch (error) {
+    console.error("Error updating shop:", error);
+    res.status(500).json({ error: "Failed to update shop." });
   }
 };
 
@@ -143,5 +185,95 @@ export const getSellerProducts = async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Failed to fetch products" });
+  }
+};
+
+
+export const updateProduct = async (req, res) => {
+  try {
+    const productId = parseInt(req.params.id);
+    const ownerId = req.user.id;
+    const { name, price, description, categoryId, stock } = req.body;
+
+    // Step 1: Product shodho ane check karo ke te aa seller no j chhe
+    const existingProduct = await prisma.product.findUnique({
+      where: { id: productId },
+      include: { shop: true },
+    });
+
+    if (!existingProduct || existingProduct.shop.ownerId !== ownerId) {
+      return res.status(404).json({ error: "Product not found or you don't have permission." });
+    }
+
+    // Step 2: Update karva mate data taiyar karo
+    const updateData = {
+      name,
+      price: parseFloat(price),
+      description,
+      stock: stock ? parseInt(stock) : existingProduct.stock,
+      categoryId: parseInt(categoryId),
+    };
+
+    // Step 3: Agar navi image upload thai hoy to teno path add karo
+    if (req.file) {
+      updateData.imageUrl = req.file.path.replace(/\\/g, "/");
+
+      // Step 4: Purani image file server par thi delete karo
+      if (existingProduct.imageUrl) {
+        fs.unlink(existingProduct.imageUrl, (err) => {
+          if (err) {
+            console.error("Failed to delete old image:", err);
+          }
+        });
+      }
+    }
+
+    // Step 5: Database ma product update karo
+    const updatedProduct = await prisma.product.update({
+      where: { id: productId },
+      data: updateData,
+    });
+
+    res.status(200).json({ message: "Product updated successfully", product: updatedProduct });
+  } catch (error) {
+    console.error("Error updating product:", error);
+    res.status(500).json({ error: "Failed to update product" });
+  }
+};
+
+// DELETE A PRODUCT
+export const deleteProduct = async (req, res) => {
+  try {
+    const productId = parseInt(req.params.id);
+    const ownerId = req.user.id;
+
+    // Step 1: Product shodho ane check karo ke te aa seller no j chhe
+    const product = await prisma.product.findUnique({
+      where: { id: productId },
+      include: { shop: true },
+    });
+
+    if (!product || product.shop.ownerId !== ownerId) {
+      return res.status(404).json({ error: "Product not found or you don't have permission." });
+    }
+
+    // Step 2: Database mathi product delete karo
+    await prisma.product.delete({
+      where: { id: productId },
+    });
+
+    // Step 3: Server par thi product ni image delete karo
+    if (product.imageUrl) {
+      fs.unlink(product.imageUrl, (err) => {
+        if (err) {
+          console.error("Failed to delete product image:", err);
+        }
+      });
+    }
+
+    res.status(200).json({ message: "Product deleted successfully" });
+  } catch (error) {
+    console.error("Error deleting product:", error);
+    res.status(500).json({ error: "Failed to delete product" });
   }
 };

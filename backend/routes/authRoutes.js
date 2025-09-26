@@ -19,10 +19,13 @@ import { getProfile, updateProfile } from '../controllers/profilecontroller.js';
 
 import {
   createShop,
+  updateShop, 
   addCategory,
   addProduct,
   getSellerProducts,
   getSellerShop,
+  updateProduct, // <-- AA IMPORT ADD KARO
+  deleteProduct, // <-- AA IMPORT ADD KARO
 } from "../controllers/sellerController.js";
 
 import { verifyToken, isSeller } from "../middlewares/authMiddleware.js";
@@ -76,6 +79,9 @@ router.put('/profile/:id', updateProfile);
 // Create shop
 router.post("/shop", verifyToken, isSeller, createShop);
 
+// Update shop (AA NAVO ROUTE ADD KARO)
+router.put("/shop", verifyToken, isSeller, updateShop);
+
 // Add category
 router.post("/category", verifyToken, isSeller,upload.single('image'), addCategory);
 
@@ -87,6 +93,14 @@ router.get("/seller/shop", verifyToken, isSeller, getSellerShop);
 
 // Get all seller products
 router.get("/seller/products", verifyToken, isSeller, getSellerProducts);
+
+
+router.put("/product/:id", verifyToken, isSeller, upload.single('image'), updateProduct);
+
+// Delete a product by ID
+router.delete("/product/:id", verifyToken, isSeller, deleteProduct);
+
+
 
 // ----------------- BUYER ROUTES -----------------
 

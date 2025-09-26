@@ -45,7 +45,10 @@ model Shop {
   name        String
   owner       User?      @relation(fields: [ownerId], references: [id],onDelete: Cascade)
   ownerId     Int        @unique
-  pincode     String
+  pincode   String?
+  address   String?
+  city      String?
+  state     String?
   description String?
   createdAt   DateTime   @default(now())
   products    Product[]
