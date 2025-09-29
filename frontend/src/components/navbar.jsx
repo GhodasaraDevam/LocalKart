@@ -71,7 +71,10 @@ const Navigation = ({ user }) => {
                 <Link key={link.path} to={link.path} className={link.style}>{link.label}</Link>
             ))}
             {user?.role === 'SELLER' && (
+                <>
                 <Link to="/SellerDashboard" className="text-gray-600 hover:text-blue-600">Seller Dashboard</Link>
+                <Link to="/seller/orders" className="text-gray-600 hover:text-blue-600">My Orders</Link>
+                </>
             )}
         </nav>
     );

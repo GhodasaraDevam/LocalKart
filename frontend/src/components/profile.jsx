@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
-import { useAuth } from "../context/authContext";
-import Navbar from './navbar';
+import { useAuth } from "../context/authContext.jsx"; // Path sudharyo
+import Navbar from '../components/navbar.jsx'; // Path sudharyo
+import { useNavigate } from 'react-router-dom';
 
-// --- API Service Layer ---
+// --- API Service Layer (No Change) ---
 const api = {
     getUserProfile: (userId, token) => {
         return axios.get(`http://localhost:5000/profile/${userId}`, {
@@ -21,8 +22,9 @@ const api = {
     }
 };
 
-// --- Child Components (No Changes) ---
-const ProfileView = ({ profile, onEditClick }) => (
+
+// --- Child Components (No Change) ---
+const ProfileView = ({ profile, onEditClick, onOrdersClick }) => (
     <div>
         <div className="space-y-4">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center py-3 border-b">
@@ -42,7 +44,15 @@ const ProfileView = ({ profile, onEditClick }) => (
                 <span className="text-gray-800 font-semibold capitalize text-left sm:text-right">{profile.role || "User"}</span>
             </div>
         </div>
-        <div className="mt-8 text-center">
+        <div className="mt-8 flex flex-col sm:flex-row justify-center items-center gap-4">
+            {profile.role === 'BUYER' && (
+                <button
+                    onClick={onOrdersClick}
+                    className="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition duration-300 shadow-md w-full sm:w-auto"
+                >
+                    My Orders
+                </button>
+            )}
             <button
                 onClick={onEditClick}
                 className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition duration-300 shadow-md w-full sm:w-auto"
@@ -53,6 +63,8 @@ const ProfileView = ({ profile, onEditClick }) => (
     </div>
 );
 
+
+// --- ProfileEditForm and PageContent (No Changes) ---
 const ProfileEditForm = ({ initialData, onSave, onCancel, isSaving }) => {
     const [form, setForm] = useState({
         name: initialData.name || "",
@@ -99,20 +111,14 @@ const ProfileEditForm = ({ initialData, onSave, onCancel, isSaving }) => {
         </form>
     );
 };
+const PageContent = ({ children, title }) => ( <div className="max-w-2xl mx-auto mt-10 p-6 sm:p-8 bg-white rounded-xl shadow-lg"><h2 className="text-3xl font-bold text-gray-800 text-center mb-8">{title}</h2>{children}</div>);
 
-const PageContent = ({ children, title }) => (
-    <div className="max-w-2xl mx-auto mt-10 p-6 sm:p-8 bg-white rounded-xl shadow-lg">
-        <h2 className="text-3xl font-bold text-gray-800 text-center mb-8">
-            {title}
-        </h2>
-        {children}
-    </div>
-);
 
 // --- Main ProfilePage Component ---
 export default function ProfilePage() {
     const { user: authUser, token, loading: isAuthLoading, setAuthUser } = useAuth();
-    
+    const navigate = useNavigate();
+
     const [profile, setProfile] = useState(null);
     const [editMode, setEditMode] = useState(false);
     const [profileLoading, setProfileLoading] = useState(true);
@@ -145,17 +151,13 @@ export default function ProfilePage() {
         setError(null);
         api.updateUserProfile(authUser.id, formData, token)
             .then(res => {
-                // <<<<<<<<<<<<<<<< AHIYA SUDHARO KARYO CHHE >>>>>>>>>>>>>>>>
-                const updatedUser = res.data.user; // res.data mathi 'user' object kadhyo
-                
-                // Check karvanu ke 'updatedUser' khali to nathi ne
+                const updatedUser = res.data.user;
                 if (updatedUser) {
                     setProfile(updatedUser);
                     setAuthUser(prev => ({...prev, ...updatedUser}));
                     setEditMode(false);
                     alert('Profile updated successfully!');
                 } else {
-                    // Jo backend 'user' object na mokle to error handle karvi
                     throw new Error("Invalid response structure from server.");
                 }
             })
@@ -190,6 +192,7 @@ export default function ProfilePage() {
                         <ProfileView
                             profile={profile}
                             onEditClick={() => setEditMode(true)}
+                            onOrdersClick={() => navigate('/my-orders')}
                         />
                     )
                 ) : (
@@ -199,3 +202,4 @@ export default function ProfilePage() {
         </div>
     );
 }
+

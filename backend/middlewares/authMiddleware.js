@@ -1,24 +1,40 @@
-import jwt from "jsonwebtoken";
+// File: middlewares/authMiddleware.js
+import jwt from 'jsonwebtoken';
 
 export const verifyToken = (req, res, next) => {
-  
-  // const token = req.headers.authorization?.split(" ")[1];
-  const token = req.cookies?.token || req.headers.authorization?.split(" ")[1];
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
 
-  if (!token) return res.status(401).json({ error: "No token provided" });
+  // =======================================================
+  // --> AA CHE IMPORTANT LOGS <--
+  console.log("\n--- MIDDLEWARE CALLED ---");
+  console.log("INCOMING TOKEN:", token);
+  // =======================================================
+
+  if (!token) {
+    return res.status(401).json({ error: 'Access Denied. Token missing.' });
+  }
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded; // user info in token
+    
+    // =======================================================
+    // --> AA CHE IMPORTANT LOG <--
+    console.log("DECODED PAYLOAD:", decoded);
+    // =======================================================
+    
+    req.user = decoded;
     next();
-  } catch (err) {
-    return res.status(401).json({ error: "Invalid token" });
+  } catch (error) {
+    console.error("TOKEN VERIFICATION FAILED:", error.message);
+    return res.status(400).json({ error: 'Invalid Token.' });
   }
 };
 
 export const isSeller = (req, res, next) => {
-  if (req.user.role !== "SELLER") {
-    return res.status(403).json({ error: "Only sellers allowed" });
+  if (req.user && req.user.role === 'SELLER') {
+    next();
+  } else {
+    return res.status(403).json({ error: 'Access Denied. Seller role required.' });
   }
-  next();
 };

@@ -13,6 +13,8 @@ import SellerOrders from "./components/SellerOrders";
 import Cart from "./components/cart";
 import Contact from "./components/Contact";
 
+import Checkout from './components/Checkout'; 
+import MyOrders from './components/Myorder.jsx';
 
 import axios from "axios";
 
@@ -39,6 +41,8 @@ export default function App() {
         <Route path="/cart" element={<Cart />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/seller/orders" element={<SellerOrders />} />
+        <Route path="/my-orders" element={<MyOrders />} />
+        <Route path="/checkout" element={<Checkout />} />
         </Routes>
         </AuthProvider>
       </Router>

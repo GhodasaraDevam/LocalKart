@@ -1,3 +1,4 @@
+import fs from 'fs';
 import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
@@ -247,33 +248,57 @@ export const deleteProduct = async (req, res) => {
     const productId = parseInt(req.params.id);
     const ownerId = req.user.id;
 
-    // Step 1: Product shodho ane check karo ke te aa seller no j chhe
-    const product = await prisma.product.findUnique({
-      where: { id: productId },
-      include: { shop: true },
+    // Step 1: Product shodho ane ખાતરી karo ke te aa seller no j chhe
+    const product = await prisma.product.findFirst({
+      where: {
+        id: productId,
+        shop: { ownerId: ownerId },
+      },
     });
 
-    if (!product || product.shop.ownerId !== ownerId) {
+    if (!product) {
       return res.status(404).json({ error: "Product not found or you don't have permission." });
     }
 
-    // Step 2: Database mathi product delete karo
-    await prisma.product.delete({
-      where: { id: productId },
+    // Step 2: Check karo ke aa product koi OrderItem ma chhe ke nai
+    const orderItemsCount = await prisma.orderItem.count({
+      where: { productId: productId },
     });
 
-    // Step 3: Server par thi product ni image delete karo
-    if (product.imageUrl) {
-      fs.unlink(product.imageUrl, (err) => {
-        if (err) {
-          console.error("Failed to delete product image:", err);
-        }
+    // Step 3: Jo product order ma hoy, to 'soft delete' karo
+    if (orderItemsCount > 0) {
+      await prisma.product.update({
+        where: { id: productId },
+        data: { isAvailable: false },
+      });
+      return res.status(200).json({ 
+        message: 'Product is part of an order and has been archived (hidden) instead of deleted.' 
       });
     }
 
-    res.status(200).json({ message: "Product deleted successfully" });
+    // Step 4: Jo product koi order ma na hoy, to 'hard delete' karo
+    else {
+      // Pehla, badha CartItems mathi aa product ne kadhi nakho
+      await prisma.cartItem.deleteMany({
+        where: { productId: productId },
+      });
+
+      // Pachi, server par thi product ni image delete karo
+      if (product.imageUrl) {
+        fs.unlink(product.imageUrl, (err) => {
+          if (err) console.error("Failed to delete product image:", err);
+        });
+      }
+
+      // Have, product ne database mathi hamesha mate delete karo
+      await prisma.product.delete({
+        where: { id: productId },
+      });
+
+      return res.status(200).json({ message: 'Product has been permanently deleted.' });
+    }
   } catch (error) {
     console.error("Error deleting product:", error);
-    res.status(500).json({ error: "Failed to delete product" });
+    res.status(500).json({ error: "Failed to delete product." });
   }
 };

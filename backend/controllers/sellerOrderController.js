@@ -1,49 +1,66 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+// File: controllers/sellerOrderController.js
+import prisma from '../prisma/client.js';
 
-// Get orders for a seller's products
+// Logged-in seller na badha orders lavva mate
 export const getSellerOrders = async (req, res) => {
   try {
+    // Middleware 'verifyToken' mathi seller ni ID levama aave chhe
     const sellerId = req.user.id;
 
-    // Find products from this seller
-    const orders = await prisma.orderItem.findMany({
+    const orders = await prisma.order.findMany({
       where: {
-        product: {
-          shop: {
-            ownerId: sellerId
-          }
-        }
+        sellerId: sellerId,
+      },
+      orderBy: {
+        createdAt: 'desc', // Nava orders pehla dekhai
       },
       include: {
-        product: true,
-        order: {
-          include: { user: true }
-        }
-      }
+        // Order ni sathe aa details pan moklo
+        address: true, // Shipping address
+        buyer: {
+          select: { // Buyer no password na jay etle khali naam j select karo
+            name: true,
+            email: true,
+          },
+        },
+        items: {
+          include: {
+            product: true, // Order ma kai-kai products chhe e
+          },
+        },
+      },
     });
 
-    res.json(orders);
+    res.status(200).json(orders);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Failed to fetch seller orders" });
+    console.error("Error fetching seller orders:", error);
+    res.status(500).json({ error: "Failed to fetch orders." });
   }
 };
 
-// Update order item status
 export const updateOrderStatus = async (req, res) => {
   try {
-    const { status } = req.body;
-    const orderItemId = parseInt(req.params.orderItemId);
+    const { orderId } = req.params; // URL mathi orderId medvo
+    const { status } = req.body; // Frontend mathi aavelu novu status
 
-    const updatedOrderItem = await prisma.orderItem.update({
-      where: { id: orderItemId },
-      data: { status }
+    // Check karo ke status value valid chhe ke nai
+    if (!['PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status value.' });
+    }
+
+    const updatedOrder = await prisma.order.update({
+      where: {
+        id: parseInt(orderId),
+      },
+      data: {
+        status: status,
+      },
     });
 
-    res.json({ message: "Status updated", updatedOrderItem });
+    res.status(200).json({ message: "Order status updated successfully!", order: updatedOrder });
+
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Failed to update status" });
+    console.error("Error updating order status:", error);
+    res.status(500).json({ error: "Failed to update order status." });
   }
 };

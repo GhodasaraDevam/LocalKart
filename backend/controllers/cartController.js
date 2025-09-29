@@ -125,55 +125,73 @@ export const removeFromCart = async (req, res) => {
 
 // Checkout: Create an order from cart items
 export const checkout = async (req, res) => {
+  const userId = req.user.id;
+  const { addressId } = req.body;
+
+  if (!addressId) {
+    return res.status(400).json({ error: 'Address is required for checkout.' });
+  }
+
   try {
-    // Handle both 'id' and 'userId' from JWT token
-    const userId = req.user?.id || req.user?.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Unauthorized: User not found" });
-    }
+    // User na cart items lavo
     const cartItems = await prisma.cartItem.findMany({
-      where: { userId },
-      include: { product: { include: { shop: true } } },
+      where: { userId: userId },
+      include: { 
+        product: {
+          include: {
+            shop: true // Product ni sathe shop ni details pan lavo
+          }
+        } 
+      },
     });
 
     if (cartItems.length === 0) {
-      return res.status(400).json({ error: "Cart is empty" });
+      return res.status(400).json({ error: 'Your cart is empty.' });
     }
 
-    // A real app would group items by seller and create multiple orders.
-    // For simplicity, we'll assume all items are from the same seller
-    // and require a placeholder addressId from the request body.
-    const firstItem = cartItems[0];
-    const sellerId = firstItem.product.shop.ownerId;
-    const { addressId } = req.body; // You need to send this from the frontend
+    // --- BHUL AHIYA HATI ---
+    // STEP 1: Total amount calculate karo
+    const totalAmount = cartItems.reduce((sum, item) => {
+      return sum + item.quantity * item.product.price;
+    }, 0);
 
-    if (!addressId) {
-      return res.status(400).json({ error: "addressId is required for checkout." });
-    }
+    // فرض ke cart ma badha product ekaj seller na chhe (tamara current setup pramane)
+    const sellerId = cartItems[0].product.shop.ownerId;
 
-    const order = await prisma.order.create({
-      data: {
-        buyerId: userId,
-        sellerId: sellerId,
-        addressId: addressId,
-        status: "PENDING",
-        orderItems: {
-          create: cartItems.map((item) => ({
-            productId: item.productId,
-            quantity: item.quantity,
-            price: item.product.price,
-          })),
+    // Prisma transaction thi order banavo
+    const order = await prisma.$transaction(async (tx) => {
+      const newOrder = await tx.order.create({
+        data: {
+          buyerId: userId,
+          sellerId: sellerId,
+          addressId: parseInt(addressId),
+          totalAmount: totalAmount, // <-- STEP 2: Have totalAmount ahiya pass karo
+          items: {
+            create: cartItems.map((item) => ({
+              productId: item.productId,
+              quantity: item.quantity,
+              price: item.product.price,
+            })),
+          },
         },
-      },
-      include: { orderItems: true },
+        include: {
+          items: true,
+        },
+      });
+
+      // User nu cart khali karo
+      await tx.cartItem.deleteMany({
+        where: { userId: userId },
+      });
+
+      return newOrder;
     });
 
-    await prisma.cartItem.deleteMany({ where: { userId } });
+    res.status(201).json({ message: 'Order placed successfully!', order });
 
-    res.json({ message: "Order placed successfully", order });
   } catch (error) {
-    console.error("Checkout error:", error);
-    res.status(500).json({ error: "Failed to checkout", details: error.message });
+    console.error('Checkout error:', error);
+    res.status(500).json({ error: 'Something went wrong during checkout.' });
   }
 };
 

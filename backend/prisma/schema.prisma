@@ -22,74 +22,76 @@ enum OrderStatus {
 }
 
 model User {
-  id            Int           @id @default(autoincrement())
-  email         String?     @unique
-  phone       String?  @unique
-  password      String?
-  name          String
-  role          Role          @default(BUYER)
-  createdAt     DateTime      @default(now())
-  addresses     Address[]
-  cartItems     CartItem[]
-  productViews  ProductView[]
-  reviews       Review[]
-  buyerOrders   Order[]       @relation("BuyerOrders")
-  sellerOrders  Order[]       @relation("SellerOrders")
-  shop          Shop?        
-  shopId        Int?
-    googleId  String? @unique
+  id           Int           @id @default(autoincrement())
+  email        String?       @unique
+  phone        String?       @unique
+  password     String?
+  name         String
+  role         Role          @default(BUYER)
+  createdAt    DateTime      @default(now())
+  addresses    Address[]
+  cartItems    CartItem[]
+  productViews ProductView[]
+  reviews      Review[]
+   buyerOrders   Order[]     @relation("BuyerOrders")
+  sellerOrders  Order[]     @relation("SellerOrders")
+  shop         Shop?
+  shopId       Int?
+  googleId     String?       @unique
 }
 
 model Shop {
-  id          Int        @id @default(autoincrement())
+  id          Int       @id @default(autoincrement())
   name        String
-  owner       User?      @relation(fields: [ownerId], references: [id],onDelete: Cascade)
-  ownerId     Int        @unique
-  pincode   String?
-  address   String?
-  city      String?
-  state     String?
+  owner       User?     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId     Int       @unique
+  pincode     String?
+  address     String?
+  city        String?
+  state       String?
   description String?
-  createdAt   DateTime   @default(now())
+  createdAt   DateTime  @default(now())
   products    Product[]
 }
 
 model Product {
-  id            Int         @id @default(autoincrement())
-  name          String
-  description   String?
-  price         Float
-  stock         Int
-  imageUrl      String?
-  createdAt     DateTime    @default(now())
-  shop          Shop        @relation(fields: [shopId], references: [id],onDelete: Cascade)
-  shopId        Int
-  category      Category?   @relation(fields: [categoryId], references: [id])
-  categoryId    Int?
-  cartItems     CartItem[]
-  orderItems    OrderItem[]
-  reviews       Review[]
-  productViews  ProductView[]
+  id           Int           @id @default(autoincrement())
+  name         String
+  description  String?
+  price        Float
+  stock        Int
+  imageUrl     String?
+  createdAt    DateTime      @default(now())
+  shop         Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId       Int
+  category     Category?     @relation(fields: [categoryId], references: [id])
+  categoryId   Int?
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+  reviews      Review[]
+  productViews ProductView[]
+  isAvailable   Boolean  @default(true) 
 }
 
 model Category {
-  id        Int       @id @default(autoincrement())
-  name      String    @unique
-  imageUrl  String?   // optional image for category icon
-  products  Product[] // relation to products
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  imageUrl String? // optional image for category icon
+  products Product[] // relation to products
 }
 
 model Address {
   id        Int      @id @default(autoincrement())
-  user      User     @relation(fields: [userId], references: [id])
-  userId    Int
-  line1     String
-  line2     String?
+  street    String
   city      String
   state     String
   pincode   String
-  createdAt DateTime @default(now())
+  country   String
+  user      User     @relation(fields: [userId], references: [id])
+  userId    Int
   orders    Order[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model CartItem {
@@ -100,14 +102,15 @@ model CartItem {
   productId Int
   quantity  Int      @default(1)
   createdAt DateTime @default(now())
-   @@unique([userId, productId])
+
+  @@unique([userId, productId])
 }
 
 model ProductView {
-  id        Int     @id @default(autoincrement())
-  user      User    @relation(fields: [userId], references: [id])
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id])
   userId    Int
-  product   Product @relation(fields: [productId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
   productId Int
   viewedAt  DateTime @default(now())
 }
@@ -118,32 +121,39 @@ model Review {
   productId Int
   user      User     @relation(fields: [userId], references: [id])
   userId    Int
-  rating    Int      // 1–5 stars
+  rating    Int // 1–5 stars
   comment   String?
   createdAt DateTime @default(now())
 }
 
+// Order Model - નવો Code
 model Order {
-  id             Int          @id @default(autoincrement())
-  buyer          User         @relation("BuyerOrders", fields: [buyerId], references: [id])
-  buyerId        Int
-  seller         User         @relation("SellerOrders", fields: [sellerId], references: [id])
-  sellerId       Int
-  status         OrderStatus  @default(PENDING)
-  createdAt      DateTime     @default(now())
-  address        Address      @relation(fields: [addressId], references: [id])
-  addressId      Int
-  orderItems     OrderItem[]
-  trackingNumber String?      // optional
-  courier        String?      // optional
+  id          Int         @id @default(autoincrement())
+  totalAmount Float
+  status      String      @default("PENDING")
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Relations
+  buyer       User        @relation("BuyerOrders", fields: [buyerId], references: [id])
+  buyerId     Int
+
+  seller      User        @relation("SellerOrders", fields: [sellerId], references: [id])
+  sellerId    Int
+
+  address     Address     @relation(fields: [addressId], references: [id])
+  addressId   Int
+
+  items       OrderItem[]
 }
 
 model OrderItem {
-  id         Int     @id @default(autoincrement())
-  order      Order   @relation(fields: [orderId], references: [id])
-  orderId    Int
-  product    Product @relation(fields: [productId], references: [id])
-  productId  Int
-  quantity   Int
-  price      Float   // snapshot price at order time
+  id        Int      @id @default(autoincrement())
+  order     Order    @relation(fields: [orderId], references: [id])
+  orderId   Int
+  product   Product  @relation(fields: [productId], references: [id])
+  productId Int
+  quantity  Int
+  price     Float // Price at the time of purchase
+  createdAt DateTime @default(now())
 }

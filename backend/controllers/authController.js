@@ -210,12 +210,23 @@ export const login = async (req, res) => {
 };
 
 export const signup = async (req, res) => {
-  try {
-    const { email, password, userType, phone } = req.body;
+  // <<<<<<<<<<<< STEP 1: Aavelo data check karo >>>>>>>>>>>>>
+  console.log("1. Signup function sharu thayo. Aavelo data:", req.body);
 
-    // Validate input
-    if (!email || !password || !userType) {
-      return res.status(400).json({ message: 'Email, password, and user type are required.' });
+  try {
+    const { email, password, userType, phone, name, shopName } = req.body;
+
+    if (!email || !password || !userType || !name) {
+      return res.status(400).json({ message: 'Name, email, password, and user type are required.' });
+    }
+    
+    // <<<<<<<<<<<< STEP 2: User no type check karo >>>>>>>>>>>>>
+    const role = userType.toUpperCase();
+    console.log("2. Validation pass thayu. User no role:", role);
+
+    if (role === 'SELLER' && !shopName) {
+      console.error("ERROR: SELLER mate shopName jaruri chhe, pan e malyu nahi.");
+      return res.status(400).json({ message: 'Shop name is required for sellers.' });
     }
 
     const existingUser = await prisma.user.findFirst({
@@ -226,23 +237,67 @@ export const signup = async (req, res) => {
       return res.status(409).json({ message: 'User with this email or phone already exists' });
     }
 
-    // Store password as plain text as requested
-    const plainPassword = password;
+    const hashedPassword = await bcrypt.hash(password, 10);
 
-    const newUser = await prisma.user.create({
-      data: {
-        name: 'New User', // You can get this from the request body
-        email: email,
-        password: plainPassword, // Store plain password
-        role: userType.toUpperCase(),
-        phone: phone || null,
+    let newUser;
+
+    if (role === 'SELLER') {
+      // <<<<<<<<<<<< STEP 3: SELLER block ma avyo ke nahi? >>>>>>>>>>>>>
+      console.log("3. SELLER vala block ma avyo. Shop nu naam:", shopName);
+      
+      try {
+        newUser = await prisma.$transaction(async (tx) => {
+          // Pehla Shop banavo
+          const newShop = await tx.shop.create({
+            data: {
+              shopName: shopName,
+            },
+          });
+          console.log("4. Shop banavi. Navi shop no ID:", newShop.id);
+
+          // Pachi User banavo
+          const user = await tx.user.create({
+            data: {
+              name: name,
+              email: email,
+              password: hashedPassword,
+              role: 'SELLER',
+              phone: phone || null,
+              shopId: newShop.id,
+            },
+          });
+          console.log("5. User banavyo. Nava user no ID:", user.id, "ane shopId:", user.shopId);
+          return user;
+        });
+      } catch (transactionError) {
+        console.error("PRISMA TRANSACTION MA ERROR:", transactionError);
+        // Jo transaction fail thay to aa error aavshe
+        return res.status(500).json({ message: 'Database transaction failed while creating seller.' });
       }
-    });
 
-    // You can also generate a token here and log the user in immediately
+    } else {
+      console.log("3. BUYER vala (ELSE) block ma avyo.");
+      newUser = await prisma.user.create({
+        data: {
+          name: name,
+          email: email,
+          password: hashedPassword,
+          role: 'BUYER',
+          phone: phone || null,
+        },
+      });
+    }
+
+    if (!newUser) {
+      console.error("ERROR: Kai karansar 'newUser' object banavyo nahi.");
+      return res.status(500).json({ message: 'Failed to create user object.' });
+    }
+
+    console.log("6. User safaltapurvak banavyo:", newUser);
     res.status(201).json({ message: 'User created successfully', userId: newUser.id });
+
   } catch (error) {
-    console.error('Signup error:', error);
+    console.error('Signup ma aakhar ma error aavi:', error);
     res.status(500).json({ message: 'Server error during signup' });
   }
 };

@@ -16,6 +16,9 @@ export const getAllCategories = async (req, res) => {
 export const getAllProducts = async (req, res) => {
   try {
     const products = await prisma.product.findMany({
+      where: {
+        isAvailable: true, // <-- Aa line khub jaruri chhe
+      },
       include: {
         category: true,
         shop: { select: { name: true, ownerId: true } }

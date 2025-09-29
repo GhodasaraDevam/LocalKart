@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from "react";
 import axios from "axios";
 import Navbar from './navbar';
 import { useAuth } from '../context/authContext';
+import { useNavigate } from 'react-router-dom';
 
 // 1. API URL ne ek common jagya par muki didho.
 const API_BASE_URL = "http://localhost:5000";
@@ -19,6 +20,7 @@ const Cart = () => {
   const [cart, setCart] = useState([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
+   const navigate = useNavigate();
 
   // 3. fetchCart ne 'useCallback' ma wrap karyo. Aa user change thay tyare j re-create thase.
   const fetchCart = useCallback(async () => {
@@ -58,19 +60,11 @@ const Cart = () => {
     }
   };
 
-  const handleCheckout = async () => {
-    try {
-      const placeholderAddressId = 1;
-      await axios.post(
-        `${API_BASE_URL}/checkout`,
-        { addressId: placeholderAddressId },
-        getAuthConfig()
-      );
-      setCart([]); // Frontend par cart clear kari didhu.
-      alert("Checkout successful!");
-    } catch (error) {
-      console.error("Error during checkout:", error.response?.data || error);
-      alert(error.response?.data?.error || "Checkout failed. Please try again.");
+ const handleCheckout = () => {
+    if (cart.length > 0) {
+      navigate('/checkout'); // <-- Bas navigate karavo
+    } else {
+      alert("Your cart is empty!");
     }
   };
 

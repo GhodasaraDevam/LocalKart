@@ -52,6 +52,14 @@ import {
   updateOrderStatus
 } from "../controllers/sellerOrderController.js";
 
+
+
+import { getAddresses, addAddress } from '../controllers/addressController.js';
+import { processCheckout } from '../controllers/checkoutController.js';
+
+
+import { getUserOrders } from '../controllers/orderController.js';
+
 const router = express.Router();
 
 // ----------------- AUTH -----------------
@@ -128,9 +136,18 @@ router.post("/checkout", verifyToken, checkout);
 router.get("/debug/cart/all", debugAllCartItems);
 
 // ----------------- SELLER ORDERS -----------------
-router.get("/seller/orders", verifyToken, getSellerOrders);
+router.get("/seller/orders", verifyToken, isSeller,getSellerOrders);
 
 // Update status of an order item
-router.put("/orders/:orderItemId/status", verifyToken, updateOrderStatus);
+router.put("/seller/orders/:orderId/status", verifyToken,isSeller,updateOrderStatus);
 
+//for user
+
+router.get('/orders', verifyToken, getUserOrders);
+// ----------------- ADDRESS ROUTES -----------------
+router.get("/addresses", verifyToken, getAddresses);
+router.post("/address", verifyToken, addAddress);
+
+// ----------------- CHECKOUT ROUTE -----------------
+router.post("/checkout", verifyToken, processCheckout);
 export default router;
