@@ -30,20 +30,36 @@ export const getSellerOrders = async (req, res) => {
 // 4. GET INACTIVE orders (History) for SELLER
 export const getSellerOrderHistory = async (req, res) => {
   try {
-    const sellerId = req.user.id;
+    const sellerId = req.user.id; // Middleware mathi seller ni ID
+
     const orders = await prisma.order.findMany({
       where: {
         sellerId: sellerId,
-        // History: Fakt Delivered, Cancelled, ke Rejected j batavo
-        status: { in: ['DELIVERED', 'CANCELLED', 'REJECTED'] }
+        // Aa main logic chhe: Fakt DELIVERED, REJECTED, ane CANCELLED status vala j orders lavo
+        status: {
+          in: ['DELIVERED', 'REJECTED', 'CANCELLED']
+        }
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: {
+        createdAt: 'desc', // Nava history orders pehla
+      },
+      // Baki details to My Orders jevi j
       include: {
         address: true,
-        buyer: { select: { name: true, email: true } },
-        items: { include: { product: true } },
+        buyer: {
+          select: {
+            name: true,
+            email: true,
+          },
+        },
+        items: {
+          include: {
+            product: true,
+          },
+        },
       },
     });
+
     res.status(200).json(orders);
   } catch (error) {
     console.error("Error fetching seller order history:", error);
@@ -139,3 +155,5 @@ export const updateOrderStatus = async (req, res) => {
     return res.status(500).json({ error: "Failed to update order status." });
   }
 };
+
+

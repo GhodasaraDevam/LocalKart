@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useMemo } from "react"; // useMemo import karyo
-import { Link, useParams } from "react-router-dom";
+import React, { useEffect, useState, useMemo } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import Navbar from './navbar';
 
@@ -35,7 +35,7 @@ const useProducts = (categoryId) => {
     return { products, loading, error };
 };
 
-// --- UI Child Components (No changes) ---
+// --- UI Child Components ---
 const PageLayout = ({ children }) => (
     <div className="min-h-screen bg-gray-50">
         <Navbar />
@@ -44,22 +44,35 @@ const PageLayout = ({ children }) => (
         </main>
     </div>
 );
+
 const LoadingState = () => <p className="text-center text-gray-500 text-lg py-12">Loading products...</p>;
+
 const ErrorState = () => <p className="text-center text-red-500 text-lg py-12">Failed to load products. Please try again.</p>;
-const NoProductsState = ({ searchQuery }) => (
+
+const NoProductsState = ({ searchQuery, cityQuery }) => (
     <p className="text-center text-gray-500 text-lg py-12">
         {searchQuery 
             ? `No products found for "${searchQuery}"`
+            : cityQuery
+            ? `No products found in ${cityQuery}`
             : "No products found in this category"
         }
     </p>
 );
-const PageTitle = ({ categoryId }) => (
+
+const PageTitle = ({ categoryId, cityQuery }) => (
     <h1 className="text-3xl font-bold mb-6 text-gray-800">
-        {categoryId ? "Products in Category" : "All Products"}
+        {cityQuery 
+            ? `Products in ${cityQuery}` 
+            : categoryId 
+            ? "Products in Category" 
+            : "All Products"
+        }
     </h1>
 );
+
 const BACKEND_URL = "http://localhost:5000";
+
 const ProductCard = ({ product }) => (
     <Link
         to={`/product/${product.id}`}
@@ -73,6 +86,7 @@ const ProductCard = ({ product }) => (
             )}
         </div>
         <div className="p-4 flex flex-col flex-grow">
+            <p className="text-sm text-gray-500">{product.shop?.name || 'Local Store'}</p>
             <h2 className="font-semibold text-gray-800 mb-2 line-clamp-2 flex-grow">{product.name}</h2>
             <div className="mt-auto">
                 <p className="text-green-600 font-bold text-lg">₹{product.price}</p>
@@ -82,49 +96,59 @@ const ProductCard = ({ product }) => (
         </div>
     </Link>
 );
+
 const ProductGrid = ({ products }) => (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
         {products.map(product => <ProductCard key={product.id} product={product} />)}
     </div>
 );
 
-// --- Main Products Component (CHANGED) ---
-// Have aa component search state ane filtering logic handle kare chhe.
+// --- Main Products Component ---
 const Products = () => {
     const { categoryId } = useParams();
     const { products, loading, error } = useProducts(categoryId);
-    
-    // ADDED: Search query mate navi state
     const [searchQuery, setSearchQuery] = useState("");
+    
+    // City ne URL mathi medavva mate
+    const [searchParams] = useSearchParams();
+    const cityQuery = searchParams.get('city');
 
-    // ADDED: Search logic. 'useMemo' vaprāyu jethi performance sārī rahe.
-    // Aa function khāli 'products' ke 'searchQuery' badlāy tyārej farīthī chālshe.
+    // Banne filters ne combine karva mate logic
     const filteredProducts = useMemo(() => {
-        if (!searchQuery) {
-            return products; // Jo search khali hoy to badhi products batavo
+        let filtered = products;
+
+        // 1. Pehla city pramane filter karo
+        if (cityQuery) {
+            filtered = filtered.filter(product =>
+                product.shop?.city?.trim().toLowerCase().includes(cityQuery.trim().toLowerCase())
+            );
         }
-        return products.filter(product =>
-            product.name.toLowerCase().includes(searchQuery.toLowerCase())
-        );
-    }, [products, searchQuery]);
+
+        // 2. Pachi search query pramane filter karo
+        if (searchQuery) {
+            filtered = filtered.filter(product =>
+                product.name.toLowerCase().includes(searchQuery.toLowerCase())
+            );
+        }
+        
+        return filtered;
+    }, [products, searchQuery, cityQuery]);
 
     const renderContent = () => {
         if (loading) return <LoadingState />;
         if (error) return <ErrorState />;
-        // CHANGED: Have filtered list par check karvanu
-        if (filteredProducts.length === 0) return <NoProductsState searchQuery={searchQuery} />;
+        if (filteredProducts.length === 0) return <NoProductsState searchQuery={searchQuery} cityQuery={cityQuery} />;
         return <ProductGrid products={filteredProducts} />;
     };
 
     return (
         <PageLayout>
-            <PageTitle categoryId={categoryId} />
+            <PageTitle categoryId={categoryId} cityQuery={cityQuery} />
             
-            {/* ADDED: Search input field */}
             <div className="mb-8">
                 <input
                     type="text"
-                    placeholder="Search for products..."
+                    placeholder="Search for products by name..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition"

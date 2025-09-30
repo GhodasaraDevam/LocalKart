@@ -1,17 +1,14 @@
-// File: src/components/SellerOrders.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import Navbar from './navbar'; // Tamaru Navbar component import karo
-
+import Navbar from './navbar'; 
+import { useNavigate ,Link} from 'react-router-dom';
 const API_BASE_URL = "http://localhost:5000";
 
-// Token sathe API call karva mate helper function
 const getAuthConfig = () => {
   const token = localStorage.getItem('token');
   return { headers: token ? { Authorization: `Bearer ${token}` } : {} };
 };
 
-// Dropdown ma batavva mate status options
 const STATUS_OPTIONS = ['PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'REJECTED'];
 
 const SellerOrders = () => {
@@ -19,65 +16,78 @@ const SellerOrders = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    const fetchOrders = async () => {
-      try {
-        const res = await axios.get(`${API_BASE_URL}/seller/orders`, getAuthConfig());
-        setOrders(res.data);
-      } catch (err) {
-        setError("Failed to load orders. Please try again later.");
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchOrders();
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await axios.get(`${API_BASE_URL}/seller/orders`, getAuthConfig());
+      // Orders ne date pramane sort kariye
+      const sortedOrders = res.data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      setOrders(sortedOrders);
+    } catch (err) {
+      setError("Failed to load orders. Please try again later.");
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // Order status change ne handle karva mate function
-  const handleStatusChange = async (orderId, newStatus) => {
-    try {
-      // Optimistic UI: Pehla frontend par status badli do jethi fast lage
-      setOrders(currentOrders =>
-        currentOrders.map(o => (o.id === orderId ? { ...o, status: newStatus } : o))
-      );
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
 
-      // Backend par status update karva request moklo
+
+  // --- AHI SUDHARO KARYO CHHE ---
+  const handleStatusChange = async (orderId, newStatus) => {
+    // Original status save kariye, jethi error aave to revert kari shakay
+    const originalOrders = [...orders];
+
+    // Optimistic UI Update
+    setOrders(currentOrders =>
+      currentOrders.map(o => (o.id === orderId ? { ...o, status: newStatus } : o))
+    );
+
+    try {
       await axios.put(`${API_BASE_URL}/seller/orders/${orderId}/status`, { status: newStatus }, getAuthConfig());
+      // Jo success thay to kai karvani jarur nathi, UI already updated chhe.
+      
     } catch (err) {
-      // Jo backend par error aave to user ne janavo
-      alert('Failed to update status. Please refresh the page and try again.');
-      console.error(err);
-      // Sara experience mate, ahi pacha orders fetch karavi shakay
+      // Jo backend par error aave (e.g., "Not enough stock")
+      const errorMessage = err.response?.data?.error || 'Failed to update status. Please try again.';
+      alert(`Error: ${errorMessage}`); // Seller ne sacho error batavo
+      
+      // UI ne pachu juni (sachi) state par lai jao
+      setOrders(originalOrders);
     }
   };
+  // --- SUDHARO AHIN PURO THAYO ---
+
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-screen">
-        <p className="text-xl">Loading your orders...</p>
-      </div>
+      <div className="flex justify-center items-center h-screen"><p className="text-xl">Loading your orders...</p></div>
     );
   }
   
   if (error) {
     return (
-       <div className="flex justify-center items-center h-screen">
-        <p className="text-xl text-red-500">{error}</p>
-      </div>
+       <div className="flex justify-center items-center h-screen"><p className="text-xl text-red-500">{error}</p></div>
     );
   }
 
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <div className="container mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold mb-6 text-gray-800">My Shop Orders</h1>
-        
-        {orders.length === 0 ? (
-          <div className="text-center py-16">
-            <p className="text-gray-500 text-lg">You have no orders yet.</p>
-          </div>
+ <div className="container mx-auto px-4 py-8">
+                {/* --- AHI SUDHARO KARYO CHHE --- */}
+                <div className="flex justify-between items-center mb-6">
+                    <h1 className="text-3xl font-bold text-gray-800">My Shop's Active Orders</h1>
+                    <Link to="/seller/order-history" className="text-blue-600 hover:underline">View Order History</Link>
+                </div>
+                
+                {orders.length === 0 ? (
+                    <div className="text-center py-16 bg-white rounded-lg shadow-md">
+                        <p className="text-gray-500 text-lg">You have no active orders yet.</p>
+                    </div>
         ) : (
           <div className="space-y-6">
             {orders.map((order) => (
@@ -85,9 +95,7 @@ const SellerOrders = () => {
                 <div className="flex flex-col sm:flex-row justify-between items-start mb-4 gap-4">
                   <div>
                     <h2 className="text-lg font-bold text-gray-900">Order #{order.id}</h2>
-                    <p className="text-sm text-gray-500">
-                      Date: {new Date(order.createdAt).toLocaleDateString()}
-                    </p>
+                    <p className="text-sm text-gray-500">Date: {new Date(order.createdAt).toLocaleDateString()}</p>
                   </div>
                   <div className="text-left sm:text-right">
                     <p className="text-xl font-bold text-gray-800">₹{order.totalAmount.toFixed(2)}</p>
@@ -113,9 +121,7 @@ const SellerOrders = () => {
                 </div>
 
                 <div className="mt-4 pt-4 border-t">
-                  <label htmlFor={`status-${order.id}`} className="block text-sm font-medium text-gray-700">
-                    Update Order Status
-                  </label>
+                  <label htmlFor={`status-${order.id}`} className="block text-sm font-medium text-gray-700">Update Order Status</label>
                   <select
                     id={`status-${order.id}`}
                     value={order.status}

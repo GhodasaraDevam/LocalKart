@@ -16,6 +16,10 @@ import Contact from "./components/Contact";
 import Checkout from './components/Checkout'; 
 import MyOrders from './components/Myorder.jsx';
 
+
+import OrderHistory from './components/OrderHistory.jsx';
+import SellerOrderHistory from './components/SellerOrderHistory.jsx';
+
 import axios from "axios";
 
 axios.defaults.baseURL = "http://localhost:5000";
@@ -43,6 +47,8 @@ export default function App() {
         <Route path="/seller/orders" element={<SellerOrders />} />
         <Route path="/my-orders" element={<MyOrders />} />
         <Route path="/checkout" element={<Checkout />} />
+        <Route path="/order-history" element={<OrderHistory />} />
+<Route path="/seller/order-history" element={<SellerOrderHistory />} />
         </Routes>
         </AuthProvider>
       </Router>

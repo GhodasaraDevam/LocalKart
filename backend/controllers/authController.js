@@ -100,6 +100,13 @@ export const verifySignupOtp = async (req, res) => {
 
     store.delete(identifier);
 
+
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
     // Generate JWT token for immediate login - using 'id' for consistency
     const token = jwt.sign(
       { id: user.id, role: user.role, email: user.email, phone: user.phone },

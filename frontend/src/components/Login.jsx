@@ -89,10 +89,11 @@ const LoginForm = ({ onGoogleLogin }) => {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
+                credentials: 'include', // <-- SUDHARO AHI KARYO
             });
             const data = await res.json();
             if (res.ok) {
-                login(data.user, data.token);
+                login(data.user); // Have token cookie mathi manage thashe
                 navigate('/');
             } else {
                 setError(data.message || 'Invalid credentials');
@@ -284,13 +285,14 @@ const VerificationForm = ({ target, onBack }) => {
                 body: JSON.stringify({
                     identifier: target,
                     otp: enteredOtp
-                })
+                }),
+                credentials: 'include', // <-- SUDHARO AHI KARYO
             });
             
             const data = await res.json();
             
             if (res.ok) {
-                login(data.user, data.token);
+                login(data.user); // Have token cookie mathi manage thashe
                 navigate('/');
             } else {
                 setOtpError(data.message || 'Invalid OTP');
@@ -355,15 +357,18 @@ export default function Login() {
     // Google Auth logic remains here as it's a top-level concern
     useEffect(() => {
         const handleMessage = (event) => {
+            // IMPORTANT: Security mate origin check karvu joiye
             if (event.origin !== "http://localhost:5000") return;
-            const { user, token, error } = event.data;
+
+            const { user, error } = event.data; // Cookie set thay chhe, etle have token ni jarur nathi
+
             if (error) {
                 console.error("Google Login Error:", error);
                 setError("Google login failed. Please try again.");
                 return;
             }
-            if (user && token) {
-                login(user, token);
+            if (user) {
+                login(user); // Fakt user object pass karo
                 navigate('/');
             }
         };

@@ -144,7 +144,7 @@ router.get("/seller/orders", verifyToken, isSeller,getSellerOrders);
 
 // Update status of an order item
 router.put("/seller/orders/:orderId/status", verifyToken,isSeller,updateOrderStatus);
-router.get('/seller/orders/history', verifyToken, getSellerOrderHistory);
+router.get('/seller/orders/history', verifyToken,isSeller, getSellerOrderHistory);
 
 
 //for user
