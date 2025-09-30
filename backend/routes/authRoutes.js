@@ -36,7 +36,8 @@ import {
   getAllCategories,
   getAllProducts,
   getProductsByCategory,
-  getProductById
+  getProductById,
+  getAllProductsWithShop
 } from "../controllers/buyerController.js";
 
 import {
@@ -49,7 +50,8 @@ import {
 
 import {
   getSellerOrders,
-  updateOrderStatus
+  updateOrderStatus,
+  getSellerOrderHistory
 } from "../controllers/sellerOrderController.js";
 
 
@@ -58,7 +60,7 @@ import { getAddresses, addAddress } from '../controllers/addressController.js';
 import { processCheckout } from '../controllers/checkoutController.js';
 
 
-import { getUserOrders } from '../controllers/orderController.js';
+import { getUserOrders, cancelUserOrder,getUserOrderHistory} from '../controllers/orderController.js';
 
 const router = express.Router();
 
@@ -118,6 +120,8 @@ router.get("/categories", getAllCategories);
 // Get all products (public route)
 router.get("/products", getAllProducts);
 
+router.get('/products/all', getAllProductsWithShop);
+
 // Get products by category
 router.get("/products/category/:categoryId", getProductsByCategory);
 
@@ -140,10 +144,14 @@ router.get("/seller/orders", verifyToken, isSeller,getSellerOrders);
 
 // Update status of an order item
 router.put("/seller/orders/:orderId/status", verifyToken,isSeller,updateOrderStatus);
+router.get('/seller/orders/history', verifyToken, getSellerOrderHistory);
+
 
 //for user
 
 router.get('/orders', verifyToken, getUserOrders);
+router.put('/orders/:orderId/cancel', verifyToken, cancelUserOrder);
+router.get('/orders/history', verifyToken, getUserOrderHistory);
 // ----------------- ADDRESS ROUTES -----------------
 router.get("/addresses", verifyToken, getAddresses);
 router.post("/address", verifyToken, addAddress);

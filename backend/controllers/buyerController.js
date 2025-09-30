@@ -21,7 +21,7 @@ export const getAllProducts = async (req, res) => {
       },
       include: {
         category: true,
-        shop: { select: { name: true, ownerId: true } }
+        shop:true 
       }
     });
     res.json(products);
@@ -35,7 +35,7 @@ export const getProductsByCategory = async (req, res) => {
   try {
     const categoryId = parseInt(req.params.categoryId);
     const products = await prisma.product.findMany({
-      where: { categoryId },
+      where: { categoryId ,isAvailable: true, },
       include: { category: true, shop: true }
     });
     res.json(products);
@@ -56,5 +56,28 @@ export const getProductById = async (req, res) => {
     res.json(product);
   } catch (error) {
     res.status(500).json({ error: "Failed to fetch product details" });
+  }
+};
+
+
+export const getAllProductsWithShop = async (req, res) => {
+  try {
+    const products = await prisma.product.findMany({
+      orderBy: {
+        createdAt: 'desc',
+      },
+      include: {
+        category: true, // Category details
+        seller: {
+          include: {
+            shop: true, // Seller ni sathe shop ni details (city ahiya chhe)
+          },
+        },
+      },
+    });
+    res.status(200).json(products);
+  } catch (error) {
+    console.error("Error fetching all products with shop:", error);
+    res.status(500).json({ error: "Failed to fetch products." });
   }
 };
