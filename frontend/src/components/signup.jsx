@@ -224,7 +224,7 @@ export default function Signup() {
       if (res.ok) {
         // If the response includes token and user data, login automatically
         if (data.token && data.user) {
-          login(data.user, data.token);
+          login(data); 
         } else {
           navigate('/login'); // Otherwise, redirect to login page
         }

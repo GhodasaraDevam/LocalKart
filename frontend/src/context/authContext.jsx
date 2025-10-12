@@ -30,14 +30,30 @@ export function AuthProvider({ children }) {
         }
     }, []); // Empty array matlab ke aa fakt mount par chalse
 
-    const login = (userData, userToken) => {
-        localStorage.setItem('user', JSON.stringify(userData));
-        localStorage.setItem('token', userToken);
-        setUser(userData);
-        setToken(userToken);
-        // Note: Login pachi kai page par javu e tame anhiya thi or login page par thi pan decide kari shako
-        navigate('/'); 
+   const login = (data) => {
+        // 'data' object mathi 'user' ane 'token' kadho
+        const userToSave = data.user;
+        const tokenToSave = data.token;
+
+        if (!userToSave || !tokenToSave) {
+            console.error("Login function ne user athva token nathi malyo!", data);
+            return; // Jo data barabar na hoy to aagal na vadho
+        }
+
+        // localStorage ane state ma data set karo
+        localStorage.setItem('user', JSON.stringify(userToSave));
+        localStorage.setItem('token', tokenToSave);
+        setUser(userToSave);
+        setToken(tokenToSave);
+
+        // Role pramane navigate karo
+        if (userToSave.role === 'ADMIN') {
+            navigate('/admin/dashboard');
+        } else {
+            navigate('/');
+        }
     };
+
 
     const logout = () => {
         localStorage.removeItem('user');

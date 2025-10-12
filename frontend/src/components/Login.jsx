@@ -91,13 +91,20 @@ const LoginForm = ({ onGoogleLogin }) => {
                 body: JSON.stringify(payload),
                 credentials: 'include', // <-- SUDHARO AHI KARYO
             });
+
             const data = await res.json();
-            if (res.ok) {
-                login(data.user); // Have token cookie mathi manage thashe
-                navigate('/');
-            } else {
-                setError(data.message || 'Invalid credentials');
-            }
+
+               if (!res.ok) {
+            // Jo server mathi error aave (e.g., 401, 404) to ahi handle karo
+            throw new Error(data.message || 'Invalid credentials');
+        }
+        
+        
+           login(data);
+
+            // 2. <<--- MAIN LOGIC AHIYA CHHE: ROLE PRAMANE REDIRECT KARO --->>
+            
+
         } catch (err) {
             console.error(err);
             setError('Server error. Please try again later.');
@@ -355,24 +362,32 @@ export default function Login() {
     const [error, setError] = useState('');
 
     // Google Auth logic remains here as it's a top-level concern
-    useEffect(() => {
+   useEffect(() => {
         const handleMessage = (event) => {
-            // IMPORTANT: Security mate origin check karvu joiye
+            // Origin check karvu security mate jaruri chhe
+            // Tamaro backend 5000 port parthi message mokle chhe
             if (event.origin !== "http://localhost:5000") return;
 
-            const { user, error } = event.data; // Cookie set thay chhe, etle have token ni jarur nathi
+            // Step 1: Backend mathi aavela 'user' ane 'token' banne ne catch karo
+            const { user, token, error } = event.data;
 
             if (error) {
                 console.error("Google Login Error:", error);
                 setError("Google login failed. Please try again.");
                 return;
             }
-            if (user) {
-                login(user); // Fakt user object pass karo
+
+            // Step 2: Check karo ke user ane token banne malya chhe
+            if (user && token) {
+                // Step 3: login function ne user ane token banne valo object aapo
+                login({ user, token }); 
                 navigate('/');
             }
         };
+
         window.addEventListener("message", handleMessage);
+        
+        // Cleanup function
         return () => window.removeEventListener("message", handleMessage);
     }, [login, navigate]);
 

@@ -13,6 +13,7 @@ import {
   OAuthCallback,
   requestPhoneOtp,
   verifyPhoneOtp,
+  logout,
 } from '../controllers/authController.js';
 
 import { getProfile, updateProfile } from '../controllers/profilecontroller.js';
@@ -28,7 +29,12 @@ import {
   deleteProduct, // <-- AA IMPORT ADD KARO
 } from "../controllers/sellerController.js";
 
-import { verifyToken, isSeller } from "../middlewares/authMiddleware.js";
+import { verifyToken, isSeller,isAdmin  } from "../middlewares/authMiddleware.js";
+import { getAllUsers , getAllProductsForAdmin ,getAllOrdersForAdmin,deleteUser,deleteadminProduct,
+          updateOrderStatusadmin,
+          getDashboardStats,
+          getAllCategoriesadmin,
+} from '../controllers/adminController.js'; 
 
 import { createCategory } from '../controllers/categoryController.js';
 
@@ -71,6 +77,7 @@ router.post('/request-signup-otp', requestSignupOtp);
 router.post('/verify-signup-otp', verifySignupOtp);
 router.post('/request-phone-otp', requestPhoneOtp);
 router.post('/verify-phone-otp', verifyPhoneOtp);
+router.post('/logout', logout);
 
 // Google OAuth login
 router.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
@@ -112,6 +119,17 @@ router.delete("/product/:id", verifyToken, isSeller, deleteProduct);
 
 
 
+// ----------------- ADMIN ROUTES -----------------
+
+// Example route: Get all users (Only for Admins)
+router.get("/admin/users", verifyToken, isAdmin, getAllUsers);
+router.get("/admin/products", verifyToken, isAdmin, getAllProductsForAdmin);
+router.get("/admin/orders", verifyToken, isAdmin, getAllOrdersForAdmin);
+router.delete("/admin/users/:id", verifyToken, isAdmin, deleteUser);
+router.delete("/admin/products/:id", verifyToken, isAdmin, deleteadminProduct);
+router.put("/admin/orders/:id/status", verifyToken, isAdmin, updateOrderStatusadmin);
+router.get("/admin/stats", verifyToken, isAdmin, getDashboardStats);
+router.get("/admin/categories", verifyToken, isAdmin, getAllCategoriesadmin);
 // ----------------- BUYER ROUTES -----------------
 
 // Get all categories

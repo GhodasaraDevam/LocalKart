@@ -20,6 +20,9 @@ import MyOrders from './components/Myorder.jsx';
 import OrderHistory from './components/OrderHistory.jsx';
 import SellerOrderHistory from './components/SellerOrderHistory.jsx';
 
+
+import AdminDashboard from './components/AdminDashboard';
+
 import axios from "axios";
 
 axios.defaults.baseURL = "http://localhost:5000";
@@ -49,6 +52,7 @@ export default function App() {
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/order-history" element={<OrderHistory />} />
 <Route path="/seller/order-history" element={<SellerOrderHistory />} />
+ <Route path="/admin/dashboard" element={<AdminDashboard />} />
         </Routes>
         </AuthProvider>
       </Router>
