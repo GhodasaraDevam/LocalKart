@@ -14,6 +14,8 @@ import {
   requestPhoneOtp,
   verifyPhoneOtp,
   logout,
+  forgotPassword, // Import karo
+  resetPassword,
 } from '../controllers/authController.js';
 
 import { getProfile, updateProfile } from '../controllers/profilecontroller.js';
@@ -68,6 +70,8 @@ import { processCheckout } from '../controllers/checkoutController.js';
 
 import { getUserOrders, cancelUserOrder,getUserOrderHistory} from '../controllers/orderController.js';
 
+import { downloadInvoice } from '../controllers/invoiceController.js';
+
 const router = express.Router();
 
 // ----------------- AUTH -----------------
@@ -78,6 +82,8 @@ router.post('/verify-signup-otp', verifySignupOtp);
 router.post('/request-phone-otp', requestPhoneOtp);
 router.post('/verify-phone-otp', verifyPhoneOtp);
 router.post('/logout', logout);
+router.post('/forgot-password', forgotPassword);
+router.post('/reset-password/:token', resetPassword); // :token parameter leshe
 
 // Google OAuth login
 router.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
@@ -173,6 +179,11 @@ router.get('/orders/history', verifyToken, getUserOrderHistory);
 // ----------------- ADDRESS ROUTES -----------------
 router.get("/addresses", verifyToken, getAddresses);
 router.post("/address", verifyToken, addAddress);
+
+
+// GET /api/v1/invoices/:orderId
+router.get('/invoices/:orderId', verifyToken, downloadInvoice);
+
 
 // ----------------- CHECKOUT ROUTE -----------------
 router.post("/checkout", verifyToken, processCheckout);

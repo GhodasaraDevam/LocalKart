@@ -6,7 +6,24 @@ import { Link } from 'react-router-dom';
 
 const API_BASE_URL = "http://localhost:5000";
 
-const getAuthConfig = () => { /* ... (aa function emj rakho) ... */ };
+const getAuthConfig = () => {
+  // 1. localStorage mathi token medvo
+  // Aapde 'token' naam vapryu hatu, e j 'token' key ahi vapro
+  const token = localStorage.getItem('token');
+
+  // 2. Jo token na male to khali object return karo
+  if (!token) {
+    console.error("Auth token not found in localStorage");
+    return {};
+  }
+
+  // 3. Header object banavi ne return karo
+  return {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  };
+};
 
 const SellerOrderHistory = () => {
   const [orders, setOrders] = useState([]);

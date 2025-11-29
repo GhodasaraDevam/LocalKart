@@ -1,10 +1,10 @@
-// File: src/pages/OrderHistory.jsx (NAVI FILE)
+// File: src/pages/OrderHistory.jsx (UPDATED)
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import Navbar from '../components/navbar.jsx';
 import { Link } from 'react-router-dom';
 
-const API_BASE_URL = "http://localhost:5000";
+const API_BASE_URL = "http://localhost:5000"; // Assume API prefix nathi (e.g., /api/v1)
 
 // Helper functions (aa tame alag file ma pan muki sako chho)
 const getAuthConfig = () => {
@@ -25,11 +25,12 @@ const OrderHistory = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null); // <-- NAVU: Download button mate loading state
 
   useEffect(() => {
     const fetchOrderHistory = async () => {
       try {
-        // Navi API endpoint ne call karo
+        // Navi API endpoint ne call karo (aa barobar j che)
         const res = await axios.get(`${API_BASE_URL}/orders/history`, getAuthConfig());
         setOrders(res.data);
       } catch (err) {
@@ -42,9 +43,70 @@ const OrderHistory = () => {
     fetchOrderHistory();
   }, []);
 
+  // <-- NAVU: Invoice download karva mate function
+ const handleDownloadInvoice = async (orderId) => {
+    setDownloadingId(orderId); // Button ne disable/loading karva mate
+    setError(null); // Jooni error clear karo
+    
+    try {
+      // 1. Token ne local storage maathi laavo
+      // **NOTE:** Jo tame token ne 'token' સિવાય bija koi naam thi save karyo hoy,
+      // to 'token' ni jagyae e naam lakho (e.g., 'userToken', 'authToken')
+      const token = localStorage.getItem('token'); 
+
+      if (!token) {
+        setError("User not authenticated. Please log in again.");
+        console.error("No token found in local storage");
+        setDownloadingId(null);
+        return; // Function ne ahi j atkaavi do
+      }
+
+      // 2. Auth headers banavo
+      const config = {
+        headers: {
+          'Authorization': `Bearer ${token}` // Token ne header ma set karo
+        },
+        responseType: 'blob', // File download maate jaruri
+      };
+
+      // 3. API call karo
+      const response = await axios.get(
+        `${API_BASE_URL}/invoices/${orderId}`,
+        config // Auth config pass karo
+      );
+
+      // File download karavva mate logic
+      const file = new Blob([response.data], { type: 'application/pdf' });
+      const fileURL = URL.createObjectURL(file);
+
+      const link = document.createElement('a');
+      link.href = fileURL;
+      link.setAttribute('download', `invoice-${orderId}.pdf`); // File nu naam
+      document.body.appendChild(link);
+      link.click();
+
+      // Memory clean-up
+      document.body.removeChild(link);
+      URL.revokeObjectURL(fileURL);
+
+    } catch (err) {
+      if (err.response && err.response.status === 403) {
+        setError("You don't have permission to download this invoice.");
+      } else {
+        setError("Could not download invoice. Please try again.");
+      }
+      console.error("Error downloading invoice:", err);
+    } finally {
+      setDownloadingId(null); // Loading state reset karo
+    }
+  };
+
+
   const renderContent = () => {
     if (loading) return <div className="text-center py-16"><p>Loading History...</p></div>;
-    if (error) return <div className="text-center py-16"><p className="text-red-500">{error}</p></div>;
+    // Error ne loading niche bataiye (jyare download error pan handle karvani hoy)
+    // if (error) return <div className="text-center py-16"><p className="text-red-500">{error}</p></div>;
+    
     if (orders.length === 0) {
       return (
         <div className="text-center py-16 bg-white rounded-lg shadow-md">
@@ -52,6 +114,7 @@ const OrderHistory = () => {
         </div>
       );
     }
+
     return (
       <div className="space-y-6">
         {orders.map((order) => (
@@ -76,7 +139,18 @@ const OrderHistory = () => {
                 </div>
               ))}
             </div>
-            {/* History ma 'Cancel' button ni jarur nathi */}
+            
+            {/* <-- NAVU: Download button add karyu */}
+            <div className="text-right mt-4">
+                <button 
+                    onClick={() => handleDownloadInvoice(order.id)}
+                    disabled={downloadingId === order.id}
+                    className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:bg-gray-400"
+                >
+                    {downloadingId === order.id ? 'Downloading...' : 'Download Invoice'}
+                </button>
+            </div>
+
           </div>
         ))}
       </div>
@@ -91,6 +165,14 @@ const OrderHistory = () => {
             <h1 className="text-3xl font-bold text-gray-800">My Order History</h1>
             <Link to="/my-orders" className="text-blue-600 hover:underline">View Active Orders</Link>
         </div>
+        
+        {/* <-- NAVU: Error ne ahi main content ni upar batavishu */}
+        {error && (
+            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4" role="alert">
+                <span className="block sm:inline">{error}</span>
+            </div>
+        )}
+
         {renderContent()}
       </main>
     </div>

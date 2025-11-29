@@ -3,6 +3,8 @@ import prisma from '../prisma/client.js';
 import { sendOtpEmail } from '../utils/sendotp.js';
 import jwt from 'jsonwebtoken';
 import { getProfile, updateProfile } from '../controllers/profilecontroller.js';
+import sendEmail from '../utils/sendEmail.js';
+import crypto from 'crypto';
 
 // In-memory stores (use Redis in production)
 const emailOtpStore = new Map();
@@ -427,4 +429,114 @@ export const OAuthCallback = (req, res) => {
       window.close();
     </script>
   `);
+};
+
+
+
+
+
+
+export const forgotPassword = async (req, res) => {
+  const { email } = req.body;
+
+  try {
+    const user = await prisma.user.findUnique({ where: { email } });
+
+    if (!user) {
+      return res.status(200).json({ message: 'Email sent if user exists' });
+    }
+
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    const hashedToken = crypto
+      .createHash('sha256')
+      .update(resetToken)
+      .digest('hex');
+
+    const resetExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    await prisma.user.update({
+      where: { email },
+      data: {
+        resetPasswordToken: hashedToken,
+        resetPasswordExpires: resetExpires,
+      },
+    });
+
+    const resetUrl = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
+
+    const message = `
+      <h1>Password Reset Request</h1>
+      <p>Click this link to reset your password:</p>
+      <a href="${resetUrl}" target="_blank">Reset Password</a>
+      <p>This link is valid for 10 minutes.</p>
+    `;
+
+    await sendEmail({
+      email: user.email,
+      subject: 'LocalKart Password Reset',
+      message,
+    });
+
+    res.status(200).json({ message: 'Email sent successfully' });
+  } catch (error) {
+    console.error('Error in forgotPassword:', error); // AHI CONSOLE.LOG ADD KARYU
+    
+    // Error aave to token ne DB mathi kadhi nakho
+    try {
+        await prisma.user.update({
+            where: { email },
+            data: {
+                resetPasswordToken: null,
+                resetPasswordExpires: null,
+            }
+        });
+    } catch (dbError) {
+        console.error('Error cleaning up token:', dbError);
+    }
+
+    res.status(500).json({ message: 'Error sending email' });
+  }
+};
+
+// 'exports.resetPassword' NE BADLE 'export const resetPassword' LAKHO
+export const resetPassword = async (req, res) => {
+  const { token } = req.params;
+  const { password } = req.body;
+
+  try {
+    const hashedToken = crypto
+      .createHash('sha256')
+      .update(token)
+      .digest('hex');
+
+    const user = await prisma.user.findFirst({
+      where: {
+        resetPasswordToken: hashedToken,
+        resetPasswordExpires: {
+          gt: new Date(),
+        },
+      },
+    });
+
+    if (!user) {
+      return res.status(400).json({ message: 'Invalid or expired token' });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        password: password,
+        resetPasswordToken: null,
+        resetPasswordExpires: null,
+      },
+    });
+
+    res.status(200).json({ message: 'Password reset successful' });
+  } catch (error) {
+    console.error('Error in resetPassword:', error);
+    res.status(500).json({ message: 'Error resetting password' });
+  }
 };

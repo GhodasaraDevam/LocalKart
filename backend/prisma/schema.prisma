@@ -38,6 +38,9 @@ model User {
   shop         Shop?
   shopId       Int?
   googleId     String?       @unique
+
+  resetPasswordToken   String?
+  resetPasswordExpires DateTime?
 }
 
 model Shop {

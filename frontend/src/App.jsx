@@ -16,6 +16,8 @@ import Contact from "./components/Contact";
 import Checkout from './components/Checkout'; 
 import MyOrders from './components/Myorder.jsx';
 
+import ForgotPassword from './components/ForgotPassword.jsx';
+import ResetPassword from './components/ResetPassword.jsx';
 
 import OrderHistory from './components/OrderHistory.jsx';
 import SellerOrderHistory from './components/SellerOrderHistory.jsx';
@@ -53,6 +55,9 @@ export default function App() {
         <Route path="/order-history" element={<OrderHistory />} />
 <Route path="/seller/order-history" element={<SellerOrderHistory />} />
  <Route path="/admin/dashboard" element={<AdminDashboard />} />
+
+ <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password/:token" element={<ResetPassword />} />
         </Routes>
         </AuthProvider>
       </Router>
