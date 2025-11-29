@@ -3,16 +3,17 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import Navbar from './navbar';
 
+export const API = import.meta.env.VITE_API_URL;
 // --- API Service Layer (No changes) ---
 const api = {
     fetchProducts: (categoryId) => {
         const url = categoryId
-            ? `http://localhost:5000/products/category/${categoryId}`
-            : `http://localhost:5000/products`;
+            ? `${API}/products/category/${categoryId}`
+            : `${API}/products`;
         return axios.get(url);
     }
 };
-
+    
 // --- Custom Hook (No changes) ---
 const useProducts = (categoryId) => {
     const [products, setProducts] = useState([]);
