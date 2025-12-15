@@ -9,23 +9,24 @@ dotenv.config();
 
 const app = express();
 
-// 1. Render Dynamic Port use kare che, etle aa line bahu jaruri che
 const PORT = process.env.PORT || 5000;
 
-// 2. CORS ma tamari Vercel link DIRECT muki do (Hardcode), jethi bhul na thay
+// Allowed origins list
 const allowedOrigins = [
-  "https://project-3-six-kappa.vercel.app", // <-- Aa tamari Vercel link che (Console error mathi lidhi)
-  "http://localhost:5173", // Local testing mate
-  process.env.FRONTEND_URL // Jo future ma variable set karo to
+  "https://project-3-six-kappa.vercel.app", // Main live site
+  "http://localhost:5173", // Localhost
+  process.env.FRONTEND_URL 
 ];
 
 app.use(cors({
   origin: function (origin, callback) {
-    // Mobile apps ke Postman ma origin undefined hoi sake che, tene allow karo
-    if (!origin || allowedOrigins.includes(origin)) {
+    // 1. !origin allow kare (Mobile apps/Postman mate)
+    // 2. allowedOrigins ma hoy to allow kare
+    // 3. origin.endsWith(".vercel.app") -> Vercel ni badhi dynamic links allow kare
+    if (!origin || allowedOrigins.includes(origin) || origin.endsWith(".vercel.app")) {
       callback(null, true);
     } else {
-      console.log("Blocked by CORS:", origin); // Logs ma dekhase kon block thayu
+      console.log("Blocked by CORS:", origin); 
       callback(new Error('Not allowed by CORS'));
     }
   },
@@ -47,7 +48,6 @@ app.use('/uploads', express.static('uploads'));
 // All routes are in authRoutes.js
 app.use('/', authRoutes);
 
-// 3. Listen ma PORT variable vapro
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 });
