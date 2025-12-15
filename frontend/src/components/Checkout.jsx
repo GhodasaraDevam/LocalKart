@@ -3,8 +3,9 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import Navbar from './navbar';
 import { useNavigate } from 'react-router-dom';
+import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
 
-const API_BASE_URL = "http://localhost:5000";
+// Hardcoded API_BASE_URL hatavi didhu
 
 const getAuthConfig = () => {
   const token = localStorage.getItem('token');
@@ -21,7 +22,8 @@ const Checkout = () => {
 
   const fetchAddresses = async () => {
     try {
-      const res = await axios.get(`${API_BASE_URL}/addresses`, getAuthConfig());
+      // FIX: BASE_URL use karyu
+      const res = await axios.get(`${BASE_URL}/addresses`, getAuthConfig());
       setAddresses(res.data);
       if (res.data.length > 0 && !selectedAddressId) {
         setSelectedAddressId(res.data[0].id);
@@ -40,7 +42,8 @@ const Checkout = () => {
   const handleAddAddress = async (e) => {
     e.preventDefault();
     try {
-      const res = await axios.post(`${API_BASE_URL}/address`, newAddress, getAuthConfig());
+      // FIX: BASE_URL use karyu
+      const res = await axios.post(`${BASE_URL}/address`, newAddress, getAuthConfig());
       setAddresses([...addresses, res.data]);
       setSelectedAddressId(res.data.id);
       setNewAddress({ street: '', city: '', state: '', pincode: '', country: 'India' });
@@ -55,12 +58,12 @@ const Checkout = () => {
       alert("Please select or add a shipping address.");
       return;
     }
-   // ...tamaro badho code em j...
+   
     try {
-      await axios.post(`${API_BASE_URL}/checkout`, { addressId: selectedAddressId }, getAuthConfig());
+      // FIX: BASE_URL use karyu
+      await axios.post(`${BASE_URL}/checkout`, { addressId: selectedAddressId }, getAuthConfig());
       alert("Order placed successfully! 🎉");
 
-      // Aani jagya e aa navo code muko:
       navigate('/my-orders');
 
     } catch (error) {

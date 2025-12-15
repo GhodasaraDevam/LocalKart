@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
+
 // 'Link' ni ahi jarur nathi etle kadhi nakhyu
 
 const ResetPassword = () => {
@@ -24,8 +26,9 @@ const ResetPassword = () => {
     }
 
     try {
+      // FIX: BASE_URL use karyu
       const { data } = await axios.post(
-        `/reset-password/${token}`,
+        `${BASE_URL}/reset-password/${token}`,
         { password }
       );
 

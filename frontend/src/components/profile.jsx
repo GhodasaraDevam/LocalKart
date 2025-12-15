@@ -3,11 +3,13 @@ import axios from "axios";
 import { useAuth } from "../context/authContext.jsx";
 import Navbar from '../components/navbar.jsx';
 import { useNavigate } from 'react-router-dom';
+import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
 
-// API Service Layer (No Change)
+// API Service Layer
+// FIX: localhost hatavi ne BASE_URL use karyu
 const api = {
     getUserProfile: (userId, token) => {
-        return axios.get(`http://localhost:5000/profile/${userId}`, {
+        return axios.get(`${BASE_URL}/profile/${userId}`, {
             headers: { Authorization: `Bearer ${token}` }
         });
     },
@@ -16,14 +18,14 @@ const api = {
         if (!dataToUpdate.password || dataToUpdate.password === "") {
             delete dataToUpdate.password;
         }
-        return axios.put(`http://localhost:5000/profile/${userId}`, dataToUpdate, {
+        return axios.put(`${BASE_URL}/profile/${userId}`, dataToUpdate, {
             headers: { Authorization: `Bearer ${token}` }
         });
     }
 };
 
 // --- ProfileView Component (Ahi Sudharo Karyo Chhe) ---
-const ProfileView = ({ profile, onEditClick }) => ( // onOrdersClick prop kadhi nakhyo
+const ProfileView = ({ profile, onEditClick }) => ( 
     <div>
         <div className="space-y-4">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center py-3 border-b">
@@ -44,15 +46,12 @@ const ProfileView = ({ profile, onEditClick }) => ( // onOrdersClick prop kadhi 
             </div>
         </div>
         <div className="mt-8 flex justify-center">
-            {/* --- SUDHARO SHARU --- */}
-            {/* 'My Orders' button ahi thi kadhi nakhyo chhe */}
             <button
                 onClick={onEditClick}
                 className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition duration-300 shadow-md w-full sm:w-auto"
             >
                 Edit Profile
             </button>
-            {/* --- SUDHARO PURNO --- */}
         </div>
     </div>
 );
@@ -107,7 +106,7 @@ const ProfileEditForm = ({ initialData, onSave, onCancel, isSaving }) => {
 const PageContent = ({ children, title }) => ( <div className="max-w-2xl mx-auto mt-10 p-6 sm:p-8 bg-white rounded-xl shadow-lg"><h2 className="text-3xl font-bold text-gray-800 text-center mb-8">{title}</h2>{children}</div>);
 
 
-// --- Main ProfilePage Component (Ahi Sudharo Karyo Chhe) ---
+// --- Main ProfilePage Component ---
 export default function ProfilePage() {
     const { user: authUser, token, loading: isAuthLoading, setAuthUser } = useAuth();
     const navigate = useNavigate();
@@ -185,7 +184,6 @@ export default function ProfilePage() {
                         <ProfileView
                             profile={profile}
                             onEditClick={() => setEditMode(true)}
-                            // onOrdersClick prop ahi thi kadhi nakhyo chhe
                         />
                     )
                 ) : (

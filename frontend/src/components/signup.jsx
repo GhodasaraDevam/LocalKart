@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
+import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
 
 const countryCodes = [
   { code: '+1', flag: '🇺🇸', name: 'United States' },
@@ -17,8 +18,8 @@ const countryCodes = [
 
 export default function Signup() {
   const [signupMethod, setSignupMethod] = useState('email');
-  const [name, setName] = useState(''); // Added name state
-  const [nameError, setNameError] = useState(''); // Added nameError state
+  const [name, setName] = useState(''); 
+  const [nameError, setNameError] = useState(''); 
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -121,11 +122,12 @@ export default function Signup() {
       : `${selectedCountry.code}${phoneNumber}`;
 
     try {
-      const res = await fetch('http://localhost:5000/request-signup-otp', {
+      // FIX: BASE_URL use karyu
+      const res = await fetch(`${BASE_URL}/request-signup-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name, // Sending name to backend
+          name, 
           email: signupMethod === 'email' ? signupEmail : null,
           phone: signupMethod === 'phone' ? identifier : null,
           password: signupPassword,
@@ -147,11 +149,10 @@ export default function Signup() {
     }
   };
 
-  // FIX: Centralized useEffect for handling Google OAuth popup message
   useEffect(() => {
     const handleMessage = (event) => {
-      // Security: check the message origin
-      if (event.origin !== "http://localhost:5000") return;
+      // FIX: Security check for BASE_URL
+      if (event.origin !== BASE_URL && event.origin !== "http://localhost:5000") return;
 
       const { user, token, error } = event.data;
       
@@ -163,23 +164,28 @@ export default function Signup() {
 
       if (user && token) {
         console.log("✅ Google Auth Success. Token Received:", token);
-        login(user, token); // This saves the user and token to your context
-        navigate('/');      // Redirect to home
+        login({ user, token }); // Pass object to login
+        
+        // Redirect based on role
+        if (user.role === 'ADMIN') {
+            navigate('/admin/dashboard');
+        } else {
+            navigate('/');
+        }
       }
     };
 
     window.addEventListener("message", handleMessage);
 
-    // Cleanup: remove the listener when the component unmounts
     return () => {
       window.removeEventListener("message", handleMessage);
     };
-  }, [login, navigate]); // Dependencies for the hook
+  }, [login, navigate]); 
 
-  // FIX: Simplified function to only open the popup
   const handleGoogleLogin = () => {
+    // FIX: BASE_URL use karyu Google Auth link mate
     window.open(
-      'http://localhost:5000/auth/google',
+      `${BASE_URL}/auth/google`,
       'GoogleLoginPopup',
       'width=500,height=600'
     );
@@ -210,7 +216,8 @@ export default function Signup() {
     }
 
     try {
-      const res = await fetch('http://localhost:5000/verify-signup-otp', {
+      // FIX: BASE_URL use karyu verify OTP mate
+      const res = await fetch(`${BASE_URL}/verify-signup-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -222,11 +229,11 @@ export default function Signup() {
       const data = await res.json();
       
       if (res.ok) {
-        // If the response includes token and user data, login automatically
         if (data.token && data.user) {
           login(data); 
+          navigate('/'); 
         } else {
-          navigate('/login'); // Otherwise, redirect to login page
+          navigate('/login'); 
         }
       } else {
         setOtpError(data.message || 'OTP verification failed');
@@ -241,7 +248,6 @@ export default function Signup() {
     if (currentPage === 'verification') inputRefs.current[0]?.focus();
   }, [currentPage]);
 
-  // The UI (JSX) remains unchanged
   return (
     <div className="min-h-screen bg-white flex flex-col items-center pt-0 font-sans">
       <style>{`html, body { margin: 0; padding: 0; overflow-x: hidden; }`}</style>

@@ -2,8 +2,9 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import Navbar from './navbar';
+import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
 
-const API_BASE_URL = "http://localhost:5000";
+// Hardcoded API_BASE_URL hatavi didhu
 
 const CategoryCard = ({ id, name, imageUrl, productCount }) => (
   <Link
@@ -13,7 +14,8 @@ const CategoryCard = ({ id, name, imageUrl, productCount }) => (
     <div className="w-16 h-16 mb-3 rounded-lg bg-gray-100 flex items-center justify-center overflow-hidden transform group-hover:scale-110 transition-transform duration-300">
       {imageUrl ? (
         <img 
-         src={`${API_BASE_URL}/${imageUrl.replace(/\\/g, "/")}`}
+        // FIX: BASE_URL use karyu images mate
+         src={`${BASE_URL}/${imageUrl.replace(/\\/g, "/")}`}
           alt={name}
           className="w-full h-full object-cover"
         />
@@ -29,13 +31,13 @@ const CategoryCard = ({ id, name, imageUrl, productCount }) => (
 const Categories = () => {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
-  // ADDED: Search query mate navi state
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const response = await axios.get(`${API_BASE_URL}/categories`);
+        // FIX: BASE_URL use karyu API call mate
+        const response = await axios.get(`${BASE_URL}/categories`);
         setCategories(response.data);
       } catch (err) {
         console.error('Error fetching categories:', err);
@@ -47,7 +49,6 @@ const Categories = () => {
     fetchCategories();
   }, []);
 
-  // CHANGED: Filter logic add kari
   const filteredCategories = categories.filter(category =>
     category.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -57,9 +58,7 @@ const Categories = () => {
       return <div className="text-center py-12 text-gray-500 text-lg">Loading categories...</div>;
     }
 
-    // CHANGED: Have filtered list par check karvanu
     if (filteredCategories.length === 0) {
-      // Jo search na કારણે koi result na male to alag message batavse
       if (searchQuery) {
         return <div className="text-center py-12 text-gray-500 text-lg">No categories found for "{searchQuery}".</div>;
       }
@@ -68,7 +67,6 @@ const Categories = () => {
 
     return (
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
-        {/* CHANGED: filteredCategories par map karvanu */}
         {filteredCategories.map(cat => (
           <CategoryCard 
             key={cat.id}
@@ -88,7 +86,6 @@ const Categories = () => {
       <div className="container mx-auto px-4 md:px-8 lg:px-16 py-8">
         <h1 className="text-3xl font-bold mb-6 text-gray-800">Shop By Category</h1>
         
-        {/* ADDED: Search Input Field */}
         <div className="mb-8">
           <input
             type="text"

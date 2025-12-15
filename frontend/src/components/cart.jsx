@@ -3,11 +3,8 @@ import axios from "axios";
 import Navbar from './navbar';
 import { useAuth } from '../context/authContext';
 import { useNavigate } from 'react-router-dom';
+import { BASE_URL } from "../components/helper"; // <-- HELPER FILE IMPORT KARI
 
-// 1. API URL ne ek common jagya par muki didho.
-const API_BASE_URL = "http://localhost:5000";
-
-// 2. Axios mate reusable config function banavyo, jethi code repeat na thay.
 const getAuthConfig = () => {
   const token = localStorage.getItem('token');
   return {
@@ -20,9 +17,8 @@ const Cart = () => {
   const [cart, setCart] = useState([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
-   const navigate = useNavigate();
+  const navigate = useNavigate();
 
-  // 3. fetchCart ne 'useCallback' ma wrap karyo. Aa user change thay tyare j re-create thase.
   const fetchCart = useCallback(async () => {
     if (!user) {
       setLoading(false);
@@ -30,11 +26,12 @@ const Cart = () => {
     }
     setLoading(true);
     try {
-      const res = await axios.get(`${API_BASE_URL}/cart`, getAuthConfig());
+      // FIX: BASE_URL use karyu
+      const res = await axios.get(`${BASE_URL}/cart`, getAuthConfig());
       setCart(res.data);
     } catch (err) {
       console.error('Error fetching cart:', err.response?.data || err.message);
-      setCart([]); // Error case ma cart empty kari devu saru.
+      setCart([]); 
     } finally {
       setLoading(false);
     }
@@ -46,36 +43,31 @@ const Cart = () => {
 
   const handleRemove = async (itemId) => {
     try {
-      // 4. Optimistic UI Update: Refetch karva ni jagya e state mathi direct item kadhi nakhyo.
-      // Aathi user ne fast response male.
       const originalCart = [...cart];
       setCart(currentCart => currentCart.filter(item => item.id !== itemId));
       
-      await axios.delete(`${API_BASE_URL}/cart/${itemId}`, getAuthConfig());
+      // FIX: BASE_URL use karyu
+      await axios.delete(`${BASE_URL}/cart/${itemId}`, getAuthConfig());
     } catch (err) {
       console.error('Error removing item:', err.response?.data || err.message);
-      // Jo server par delete na thay to original cart pachu set kari devanu.
-      fetchCart(); // Re-sync with server on failure.
+      fetchCart(); 
       alert("Could not remove item. Please try again.");
     }
   };
 
- const handleCheckout = () => {
+  const handleCheckout = () => {
     if (cart.length > 0) {
-      navigate('/checkout'); // <-- Bas navigate karavo
+      navigate('/checkout'); 
     } else {
       alert("Your cart is empty!");
     }
   };
 
-  // 5. Total calculation mate 'useMemo' no use karyo.
-  // Aa cart change thase tyare j recalculate thase, anathi performance sudhre chhe.
   const total = useMemo(() =>
     cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0),
     [cart]
   );
   
-  // 6. Conditional rendering ne vadhare clean banavyu.
   const renderContent = () => {
     if (!user) {
       return <p className="text-gray-500 text-lg text-center">Please login to view your cart</p>;
@@ -92,7 +84,7 @@ const Cart = () => {
         </div>
       );
     }
-const API_BASE_URL = "http://localhost:5000";
+
     return (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Cart Items */}
@@ -102,7 +94,8 @@ const API_BASE_URL = "http://localhost:5000";
               <div className="flex items-center space-x-4">
                 <div className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center">
                   {item.product.imageUrl ? (
-                    <img src={`${API_BASE_URL}/${item.product.imageUrl}`} alt={item.product.name} className="w-full h-full object-cover rounded-lg" />
+                    // FIX: Image URL ma BASE_URL add karyu
+                    <img src={`${BASE_URL}/${item.product.imageUrl.replace(/\\/g, '/')}`} alt={item.product.name} className="w-full h-full object-cover rounded-lg" />
                   ) : (
                     <div className="text-gray-400 text-2xl">📦</div>
                   )}

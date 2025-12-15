@@ -2,19 +2,20 @@ import React, { useEffect, useState, useCallback } from "react";
 import axios from "axios";
 import { useAuth } from "../context/authContext";
 import Navbar from './navbar';
+import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
 
 // --- API Service Layer (CHANGED) ---
+// FIX: localhost hatavi ne BASE_URL use karyu
 const api = {
-    getSellerShop: (token) => axios.get("http://localhost:5000/seller/shop", { headers: { Authorization: `Bearer ${token}` } }),
-    createShop: (shopData, token) => axios.post("http://localhost:5000/shop", shopData, { headers: { Authorization: `Bearer ${token}` } }),
-    getCategories: () => axios.get("http://localhost:5000/categories"),
-    getSellerProducts: (token) => axios.get("http://localhost:5000/seller/products", { headers: { Authorization: `Bearer ${token}` } }),
-    addCategory: (categoryFormData, token) => axios.post("http://localhost:5000/category", categoryFormData, { headers: { Authorization: `Bearer ${token}` } }),
-    addProduct: (productFormData, token) => axios.post("http://localhost:5000/product", productFormData, { headers: { Authorization: `Bearer ${token}` } }),
-    updateProduct: (productId, productFormData, token) => axios.put(`http://localhost:5000/product/${productId}`, productFormData, { headers: { Authorization: `Bearer ${token}` } }),
-    deleteProduct: (productId, token) => axios.delete(`http://localhost:5000/product/${productId}`, { headers: { Authorization: `Bearer ${token}` } }),
-    // ADDED: API call for updating shop details
-    updateShop: (shopData, token) => axios.put(`http://localhost:5000/shop`, shopData, { headers: { Authorization: `Bearer ${token}` } }),
+    getSellerShop: (token) => axios.get(`${BASE_URL}/seller/shop`, { headers: { Authorization: `Bearer ${token}` } }),
+    createShop: (shopData, token) => axios.post(`${BASE_URL}/shop`, shopData, { headers: { Authorization: `Bearer ${token}` } }),
+    getCategories: () => axios.get(`${BASE_URL}/categories`),
+    getSellerProducts: (token) => axios.get(`${BASE_URL}/seller/products`, { headers: { Authorization: `Bearer ${token}` } }),
+    addCategory: (categoryFormData, token) => axios.post(`${BASE_URL}/category`, categoryFormData, { headers: { Authorization: `Bearer ${token}` } }),
+    addProduct: (productFormData, token) => axios.post(`${BASE_URL}/product`, productFormData, { headers: { Authorization: `Bearer ${token}` } }),
+    updateProduct: (productId, productFormData, token) => axios.put(`${BASE_URL}/product/${productId}`, productFormData, { headers: { Authorization: `Bearer ${token}` } }),
+    deleteProduct: (productId, token) => axios.delete(`${BASE_URL}/product/${productId}`, { headers: { Authorization: `Bearer ${token}` } }),
+    updateShop: (shopData, token) => axios.put(`${BASE_URL}/shop`, shopData, { headers: { Authorization: `Bearer ${token}` } }),
 };
 
 // --- Child Components ---
@@ -53,7 +54,8 @@ const ProductList = ({ products, isLoading, onEdit, onDelete }) => (
                         {products.length > 0 ? products.map(p => (
                             <tr key={p.id} className="border-b hover:bg-gray-50">
                                 <td className="py-2 px-4">
-                                    {p.imageUrl && <img src={`http://localhost:5000/${p.imageUrl.replace(/\\/g, "/")}`} alt={p.name} className="h-12 w-12 object-cover rounded" />}
+                                    {/* FIX: BASE_URL use karyu image link mate */}
+                                    {p.imageUrl && <img src={`${BASE_URL}/${p.imageUrl.replace(/\\/g, "/")}`} alt={p.name} className="h-12 w-12 object-cover rounded" />}
                                 </td>
                                 <td className="py-2 px-4">{p.name}</td>
                                 <td className="py-2 px-4">{p.category?.name || 'N/A'}</td>
@@ -74,7 +76,7 @@ const ProductList = ({ products, isLoading, onEdit, onDelete }) => (
     </div>
 );
 
-// --- CreateShopForm (CHANGED) ---
+// --- CreateShopForm ---
 const CreateShopForm = ({ onShopCreated, setNotification }) => {
     const { token } = useAuth();
     const [shopData, setShopData] = useState({ name: "", pincode: "", address: "", city: "", state: "" });
@@ -119,7 +121,7 @@ const CreateShopForm = ({ onShopCreated, setNotification }) => {
 };
 
 
-// --- ShopProfileModal (NEW COMPONENT) ---
+// --- ShopProfileModal ---
 const ShopProfileModal = ({ isOpen, onClose, shop, onShopUpdated, setNotification }) => {
     const { token } = useAuth();
     const [formData, setFormData] = useState({});
@@ -180,7 +182,7 @@ const ShopProfileModal = ({ isOpen, onClose, shop, onShopUpdated, setNotificatio
     );
 };
 
-// --- Main SellerDashboard Component (CHANGED) ---
+// --- Main SellerDashboard Component ---
 const SellerDashboard = () => {
     const { token } = useAuth();
     const [shop, setShop] = useState(null);
@@ -254,7 +256,6 @@ const SellerDashboard = () => {
                     <>
                         <div className="flex flex-col sm:flex-row justify-between sm:items-center mb-8 gap-4">
                             <h1 className="text-3xl font-bold text-gray-800">Dashboard</h1>
-                            {/* CHANGED: Shop name is now a button */}
                             <button 
                                 onClick={() => setShopModalOpen(true)}
                                 className="text-lg font-semibold text-blue-600 hover:text-blue-800 bg-blue-100 px-3 py-1 rounded-md transition"
@@ -277,7 +278,6 @@ const SellerDashboard = () => {
                 
                 <EditProductModal isOpen={isEditModalOpen} onClose={handleCloseEditModal} product={editingProduct} categories={categories} onProductUpdated={fetchSellerProducts} setNotification={setNotification} />
                 
-                {/* ADDED: Render the new Shop Profile Modal */}
                 {shop && <ShopProfileModal 
                     isOpen={isShopModalOpen}
                     onClose={() => setShopModalOpen(false)}
@@ -290,12 +290,6 @@ const SellerDashboard = () => {
     );
 };
 
-// NOTE: Bija components (AddProductForm, AddCategoryForm, EditProductModal) ahi existing code pramane j raakhya chhe.
-// Me fakt CreateShopForm, ShopProfileModal (navo), and SellerDashboard (main) ma j badlav karya chhe.
-
-
-
-// No changes to AddProductForm, AddCategoryForm, CreateShopForm...
 const AddProductForm = ({ categories, onProductAdded, setNotification }) => {
     const { token } = useAuth();
     const [product, setProduct] = useState({ name: "", price: "", description: "", categoryId: "", stock: "" });
@@ -477,8 +471,5 @@ const EditProductModal = ({ isOpen, onClose, product, categories, onProductUpdat
         </div>
     );
 };
-
-
-// --- Main SellerDashboard Component (CHANGED) ---
 
 export default SellerDashboard;

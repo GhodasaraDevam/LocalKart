@@ -2,7 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import Navbar from './navbar'; 
 import { useNavigate ,Link} from 'react-router-dom';
-const API_BASE_URL = "http://localhost:5000";
+import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
+
+// Hardcoded API_BASE_URL hatavi didhu
 
 const getAuthConfig = () => {
   const token = localStorage.getItem('token');
@@ -19,7 +21,8 @@ const SellerOrders = () => {
   const fetchOrders = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await axios.get(`${API_BASE_URL}/seller/orders`, getAuthConfig());
+      // FIX: BASE_URL use karyu
+      const res = await axios.get(`${BASE_URL}/seller/orders`, getAuthConfig());
       // Orders ne date pramane sort kariye
       const sortedOrders = res.data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       setOrders(sortedOrders);
@@ -36,7 +39,6 @@ const SellerOrders = () => {
   }, [fetchOrders]);
 
 
-  // --- AHI SUDHARO KARYO CHHE ---
   const handleStatusChange = async (orderId, newStatus) => {
     // Original status save kariye, jethi error aave to revert kari shakay
     const originalOrders = [...orders];
@@ -47,19 +49,17 @@ const SellerOrders = () => {
     );
 
     try {
-      await axios.put(`${API_BASE_URL}/seller/orders/${orderId}/status`, { status: newStatus }, getAuthConfig());
-      // Jo success thay to kai karvani jarur nathi, UI already updated chhe.
+      // FIX: BASE_URL use karyu status update mate
+      await axios.put(`${BASE_URL}/seller/orders/${orderId}/status`, { status: newStatus }, getAuthConfig());
       
     } catch (err) {
-      // Jo backend par error aave (e.g., "Not enough stock")
       const errorMessage = err.response?.data?.error || 'Failed to update status. Please try again.';
-      alert(`Error: ${errorMessage}`); // Seller ne sacho error batavo
+      alert(`Error: ${errorMessage}`); 
       
       // UI ne pachu juni (sachi) state par lai jao
       setOrders(originalOrders);
     }
   };
-  // --- SUDHARO AHIN PURO THAYO ---
 
 
   if (loading) {
@@ -77,8 +77,7 @@ const SellerOrders = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
- <div className="container mx-auto px-4 py-8">
-                {/* --- AHI SUDHARO KARYO CHHE --- */}
+      <div className="container mx-auto px-4 py-8">
                 <div className="flex justify-between items-center mb-6">
                     <h1 className="text-3xl font-bold text-gray-800">My Shop's Active Orders</h1>
                     <Link to="/seller/order-history" className="text-blue-600 hover:underline">View Order History</Link>

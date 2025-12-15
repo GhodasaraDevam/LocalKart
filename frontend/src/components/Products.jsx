@@ -2,14 +2,15 @@ import React, { useEffect, useState, useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import Navbar from './navbar';
+import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
 
-
-// --- API Service Layer (No changes) ---
+// --- API Service Layer ---
+// FIX: localhost hatavi ne BASE_URL use karyu
 const api = {
     fetchProducts: (categoryId) => {
         const url = categoryId
-            ? `http://localhost:5000/products/category/${categoryId}`
-            : `http://localhost:5000/products`;
+            ? `${BASE_URL}/products/category/${categoryId}`
+            : `${BASE_URL}/products`;
         return axios.get(url);
     }
 };
@@ -72,7 +73,7 @@ const PageTitle = ({ categoryId, cityQuery }) => (
     </h1>
 );
 
-const BACKEND_URL = "http://localhost:5000";
+// Hardcoded BACKEND_URL hatavi didhu
 
 const ProductCard = ({ product }) => (
     <Link
@@ -81,7 +82,8 @@ const ProductCard = ({ product }) => (
     >
         <div className="aspect-square bg-gray-100 flex items-center justify-center">
             {product.imageUrl ? (
-                <img src={`${BACKEND_URL}/${product.imageUrl.replace(/\\/g, "/")}`} alt={product.name} className="w-full h-full object-cover" />
+                // FIX: BASE_URL use karyu image mate
+                <img src={`${BASE_URL}/${product.imageUrl.replace(/\\/g, "/")}`} alt={product.name} className="w-full h-full object-cover" />
             ) : (
                 <div className="text-gray-400 text-4xl">📦</div>
             )}
@@ -110,22 +112,18 @@ const Products = () => {
     const { products, loading, error } = useProducts(categoryId);
     const [searchQuery, setSearchQuery] = useState("");
     
-    // City ne URL mathi medavva mate
     const [searchParams] = useSearchParams();
     const cityQuery = searchParams.get('city');
 
-    // Banne filters ne combine karva mate logic
     const filteredProducts = useMemo(() => {
         let filtered = products;
 
-        // 1. Pehla city pramane filter karo
         if (cityQuery) {
             filtered = filtered.filter(product =>
                 product.shop?.city?.trim().toLowerCase().includes(cityQuery.trim().toLowerCase())
             );
         }
 
-        // 2. Pachi search query pramane filter karo
         if (searchQuery) {
             filtered = filtered.filter(product =>
                 product.name.toLowerCase().includes(searchQuery.toLowerCase())

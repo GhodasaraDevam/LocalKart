@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import Navbar from '../components/navbar.jsx';
 import { Link } from 'react-router-dom';
+import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
 
-const API_BASE_URL = "http://localhost:5000";
+// Hardcoded API_BASE_URL hatavi didhu
 
 const getAuthConfig = () => {
   const token = localStorage.getItem('token');
@@ -30,8 +31,8 @@ const MyOrders = () => {
   useEffect(() => {
     const fetchOrders = async () => {
       try {
-        const res = await axios.get(`${API_BASE_URL}/orders`, getAuthConfig());
-        // Orders ne date pramane sort kariye
+        // FIX: BASE_URL use karyu
+        const res = await axios.get(`${BASE_URL}/orders`, getAuthConfig());
         const sortedOrders = res.data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
         setOrders(sortedOrders);
       } catch (err) {
@@ -44,32 +45,26 @@ const MyOrders = () => {
     fetchOrders();
   }, []);
 
-  // --- NAVO CODE SHARU ---
   const handleCancelOrder = async (orderId) => {
-    // User ne confirm karavishu
     if (!window.confirm("Are you sure you want to cancel this order?")) {
         return;
     }
 
     try {
-        // Optimistic UI Update: Pehla j UI ma badlav kari daishu
         setOrders(currentOrders =>
             currentOrders.map(o =>
                 o.id === orderId ? { ...o, status: 'CANCELLED' } : o
             )
         );
         
-        // Backend par request moklishu
-        await axios.put(`${API_BASE_URL}/orders/${orderId}/cancel`, {}, getAuthConfig());
+        // FIX: BASE_URL use karyu cancel request mate
+        await axios.put(`${BASE_URL}/orders/${orderId}/cancel`, {}, getAuthConfig());
 
     } catch (err) {
         alert(err.response?.data?.error || "Failed to cancel order.");
         console.error("Error cancelling order:", err);
-        // Jo error aave to UI ne pachu purani state par lai jaishu
-        // (Ahi tame pachu fetchOrders() call karavi shako chho)
     }
   };
-  // --- NAVO CODE PURNO ---
 
 
   const renderContent = () => {
@@ -108,7 +103,6 @@ const MyOrders = () => {
               ))}
             </div>
 
-            {/* --- NAVO CODE SHARU (CANCEL BUTTON) --- */}
             <div className="border-t pt-4 mt-4 text-right">
                 {['PENDING', 'CONFIRMED'].includes(order.status) && (
                     <button 
@@ -119,7 +113,6 @@ const MyOrders = () => {
                     </button>
                 )}
             </div>
-            {/* --- NAVO CODE PURNO --- */}
 
           </div>
         ))}

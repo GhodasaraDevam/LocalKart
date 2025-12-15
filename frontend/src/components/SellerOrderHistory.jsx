@@ -3,12 +3,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import Navbar from '../components/navbar.jsx';
 import { Link } from 'react-router-dom';
+import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
 
-const API_BASE_URL = "http://localhost:5000";
+// Hardcoded API_BASE_URL hatavi didhu
 
 const getAuthConfig = () => {
   // 1. localStorage mathi token medvo
-  // Aapde 'token' naam vapryu hatu, e j 'token' key ahi vapro
   const token = localStorage.getItem('token');
 
   // 2. Jo token na male to khali object return karo
@@ -33,8 +33,8 @@ const SellerOrderHistory = () => {
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        // Navi API endpoint ne call karo
-        const res = await axios.get(`${API_BASE_URL}/seller/orders/history`, getAuthConfig());
+        // FIX: BASE_URL use karyu
+        const res = await axios.get(`${BASE_URL}/seller/orders/history`, getAuthConfig());
         setOrders(res.data);
       } catch (err) {
         setError("Failed to load order history.");
@@ -78,7 +78,22 @@ const SellerOrderHistory = () => {
                         <p className="text-sm font-semibold text-gray-600 mt-1">Status: {order.status}</p>
                     </div>
                 </div>
-                {/* ... baki ni order details batavvano code ... */}
+                
+                <div className="border-t pt-4 mt-4">
+                    <h3 className="font-semibold mb-2 text-gray-700">Items:</h3>
+                    {order.items.map(item => (
+                    <div key={item.id} className="flex justify-between text-sm ml-2 text-gray-600">
+                        <p>{item.product.name} &times; {item.quantity}</p>
+                        <p>₹{(item.price * item.quantity).toFixed(2)}</p>
+                    </div>
+                    ))}
+                </div>
+
+                <div className="border-t pt-4 mt-4 text-sm text-gray-600">
+                    <p><strong>Customer:</strong> {order.buyer.name} ({order.buyer.email})</p>
+                    <p><strong>Address:</strong> {order.address.street}, {order.address.city}, {order.address.pincode}</p>
+                </div>
+
               </div>
             ))}
           </div>

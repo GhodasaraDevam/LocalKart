@@ -2,8 +2,9 @@
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/authContext'; // Tamaro AuthContext import karo
+import { useAuth } from '../context/authContext'; 
 import axios from 'axios';
+import { BASE_URL } from '../components/helper'; // <-- Import path check karjo (Jo helper file src folder ma hoy to '../helper')
 
 const AdminLogin = () => {
     const [email, setEmail] = useState('');
@@ -17,7 +18,8 @@ const AdminLogin = () => {
         setError('');
 
         try {
-            const res = await axios.post('http://localhost:5000/login', { email, password });
+            // FIX: Localhost hatavi ne BASE_URL use karyu
+            const res = await axios.post(`${BASE_URL}/login`, { email, password });
             
             if (res.data.user && res.data.user.role === 'ADMIN') {
                 // Jo user ADMIN hoy to j login karavo

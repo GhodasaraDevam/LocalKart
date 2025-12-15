@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
+import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
 
 // --- Data Separation ---
-// Constant data ne component ni bahar muki didhu.
 const countryCodes = [
     { code: '+1', flag: '🇺🇸', name: 'United States' },
     { code: '+44', flag: '🇬🇧', name: 'United Kingdom' },
@@ -18,7 +18,6 @@ const countryCodes = [
 ];
 
 // --- Validation Helpers ---
-// Validation logic ne alag functions ma राखी chhe for clarity.
 const validateEmail = (email) => {
     if (!email) return 'Email is required.';
     if (!/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email)) return 'Invalid email format.';
@@ -40,14 +39,13 @@ const validatePassword = (password) => {
 
 
 // --- Child Component: LoginForm ---
-// Aa component khali Login form ni j chinta karse.
 const LoginForm = ({ onGoogleLogin }) => {
     const { login } = useAuth();
     const navigate = useNavigate();
 
     const [loginMethod, setLoginMethod] = useState('email');
     const [showCountryCodeDropdown, setShowCountryCodeDropdown] = useState(false);
-    const [selectedCountry, setSelectedCountry] = useState(countryCodes[2]); // Default to India
+    const [selectedCountry, setSelectedCountry] = useState(countryCodes[2]); 
     
     const [email, setEmail] = useState('');
     const [emailError, setEmailError] = useState('');
@@ -62,13 +60,11 @@ const LoginForm = ({ onGoogleLogin }) => {
     
     const handleLogin = async (e) => {
         e.preventDefault();
-        // Clear previous errors
         setEmailError('');
         setPhoneNumberError('');
         setPasswordError('');
         setError('');
 
-        // Validate inputs
         const emailErr = loginMethod === 'email' ? validateEmail(email) : '';
         const phoneErr = loginMethod === 'phone' ? validatePhoneNumber(phoneNumber) : '';
         const passwordErr = validatePassword(password);
@@ -85,25 +81,28 @@ const LoginForm = ({ onGoogleLogin }) => {
             : { phone: `${phoneNumber}`, password };
 
         try {
-            const res = await fetch('http://localhost:5000/login', {
+            // FIX: BASE_URL use karyu
+            const res = await fetch(`${BASE_URL}/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
-                credentials: 'include', // <-- SUDHARO AHI KARYO
+                credentials: 'include', 
             });
 
             const data = await res.json();
 
-               if (!res.ok) {
-            // Jo server mathi error aave (e.g., 401, 404) to ahi handle karo
-            throw new Error(data.message || 'Invalid credentials');
-        }
+            if (!res.ok) {
+                throw new Error(data.message || 'Invalid credentials');
+            }
         
-        
-           login(data);
+            login(data);
 
-            // 2. <<--- MAIN LOGIC AHIYA CHHE: ROLE PRAMANE REDIRECT KARO --->>
-            
+            // FIX: ROLE BASED REDIRECT LOGIC ADD KARYU
+            if (data.user && data.user.role === 'ADMIN') {
+                navigate('/admin/dashboard');
+            } else {
+                navigate('/');
+            }
 
         } catch (err) {
             console.error(err);
@@ -246,7 +245,6 @@ const LoginForm = ({ onGoogleLogin }) => {
 
 
 // --- Child Component: VerificationForm ---
-// Aa component khali OTP verification ni j chinta karse.
 const VerificationForm = ({ target, onBack }) => {
     const { login } = useAuth();
     const navigate = useNavigate();
@@ -286,20 +284,21 @@ const VerificationForm = ({ target, onBack }) => {
         }
 
         try {
-            const res = await fetch('http://localhost:5000/verify-login-otp', {
+            // FIX: BASE_URL use karyu
+            const res = await fetch(`${BASE_URL}/verify-login-otp`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     identifier: target,
                     otp: enteredOtp
                 }),
-                credentials: 'include', // <-- SUDHARO AHI KARYO
+                credentials: 'include', 
             });
             
             const data = await res.json();
             
             if (res.ok) {
-                login(data.user); // Have token cookie mathi manage thashe
+                login(data.user); 
                 navigate('/');
             } else {
                 setOtpError(data.message || 'Invalid OTP');
@@ -352,23 +351,19 @@ const VerificationForm = ({ target, onBack }) => {
 
 
 // --- Main Parent Component: Login ---
-// Have aa main component khali page switch karvanu and Google login jevi global vastu handle karse.
 export default function Login() {
     const { login } = useAuth();
     const navigate = useNavigate();
 
-    const [currentPage, setCurrentPage] = useState('login'); // 'login' or 'verification'
+    const [currentPage, setCurrentPage] = useState('login'); 
     const [verificationTarget, setVerificationTarget] = useState('');
     const [error, setError] = useState('');
 
-    // Google Auth logic remains here as it's a top-level concern
-   useEffect(() => {
+    useEffect(() => {
         const handleMessage = (event) => {
-            // Origin check karvu security mate jaruri chhe
-            // Tamaro backend 5000 port parthi message mokle chhe
-            if (event.origin !== "http://localhost:5000") return;
+            // FIX: Security check mate BASE_URL sathe compare karo
+            if (event.origin !== BASE_URL && event.origin !== "http://localhost:5000") return;
 
-            // Step 1: Backend mathi aavela 'user' ane 'token' banne ne catch karo
             const { user, token, error } = event.data;
 
             if (error) {
@@ -377,22 +372,24 @@ export default function Login() {
                 return;
             }
 
-            // Step 2: Check karo ke user ane token banne malya chhe
             if (user && token) {
-                // Step 3: login function ne user ane token banne valo object aapo
                 login({ user, token }); 
-                navigate('/');
+                // Role based redirect for Google login
+                if (user.role === 'ADMIN') {
+                    navigate('/admin/dashboard');
+                } else {
+                    navigate('/');
+                }
             }
         };
 
         window.addEventListener("message", handleMessage);
-        
-        // Cleanup function
         return () => window.removeEventListener("message", handleMessage);
     }, [login, navigate]);
 
     const handleGoogleLogin = () => {
-        window.open('http://localhost:5000/auth/google', 'GoogleLoginPopup', 'width=500,height=600');
+        // FIX: Google Auth Link Update
+        window.open(`${BASE_URL}/auth/google`, 'GoogleLoginPopup', 'width=500,height=600');
     };
 
     return (

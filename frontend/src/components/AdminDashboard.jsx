@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/authContext';
 import { useNavigate } from 'react-router-dom';
+import { BASE_URL } from "../components/helper"; // <-- AA HELPER FILE IMPORT JARURI CHE
 
 const StatCard = ({ title, value, icon }) => (
     <div className="stat-card">
@@ -10,7 +11,6 @@ const StatCard = ({ title, value, icon }) => (
         <div className="stat-title">{title}</div>
     </div>
 );
-
 
 const AdminDashboard = () => {
     const [users, setUsers] = useState([]);
@@ -25,8 +25,8 @@ const AdminDashboard = () => {
     const [orderSearch, setOrderSearch] = useState('');
 
     const [categories, setCategories] = useState([]);
-        const navigate = useNavigate(); // <-- NAVIGATE MATE HOOK
-    const { logout, user } = useAuth(); 
+    const navigate = useNavigate();
+    const { logout, user } = useAuth();
 
     // Inject component-scoped styles once
     useEffect(() => {
@@ -107,30 +107,27 @@ const AdminDashboard = () => {
     useEffect(() => {
         const fetchData = async () => {
             try {
-
-
                 const token = localStorage.getItem('token'); 
 
                 if (!token) {
                     setError('Authentication token nathi madyo. Fari login karva vinanti.');
                     setLoading(false);
-                    return; // Jo token na hoy to aagal nathi vadhvanu
+                    return; 
                 }
 
-                // 2. Token sathe header object banavo
                 const config = {
                     headers: {
                         'Authorization': `Bearer ${token}`
                     }
                 };
 
-
-                const [usersRes, productsRes, ordersRes, statsRes,categoriesRes] = await Promise.all([
-                    axios.get('http://localhost:5000/admin/users', config),
-                    axios.get('http://localhost:5000/admin/products', config),
-                    axios.get('http://localhost:5000/admin/orders', config),
-                    axios.get('http://localhost:5000/admin/stats', config),
-                    axios.get('http://localhost:5000/admin/categories', config)
+                // FIX 1: Single quotes (') ni jagya e Backticks (`) use karya
+                const [usersRes, productsRes, ordersRes, statsRes, categoriesRes] = await Promise.all([
+                    axios.get(`${BASE_URL}/admin/users`, config),
+                    axios.get(`${BASE_URL}/admin/products`, config),
+                    axios.get(`${BASE_URL}/admin/orders`, config),
+                    axios.get(`${BASE_URL}/admin/stats`, config),
+                    axios.get(`${BASE_URL}/admin/categories`, config)
                 ]);
                 
                 setUsers(usersRes.data);
@@ -152,9 +149,10 @@ const AdminDashboard = () => {
 
     const handleLogout = async () => {
       try {
-        await axios.post('http://localhost:5000/logout', {}, { withCredentials: true });
-        logout(); // Context mathi user state clear karo
-        navigate('/login'); // Login page par redirect karo
+        // FIX 2: Localhost ni jagya e BASE_URL use karyu
+        await axios.post(`${BASE_URL}/logout`, {}, { withCredentials: true });
+        logout(); 
+        navigate('/login'); 
       } catch (err) {
         console.error("Logout failed:", err);
         alert("Logout failed. Please try again.");
@@ -167,10 +165,15 @@ const AdminDashboard = () => {
     if (loading) return <div style={{ padding: '50px' }}><h1>Loading Admin Data...</h1></div>;
     if (error) return <div style={{ padding: '50px' }}><p style={{ color: 'red' }}>{error}</p></div>;
 
-    const backendUrl = 'http://localhost:5000';
     const orderStatuses = ['PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'REJECTED'];
 
-    // ================== SUDHARELI SEARCH LOGIC (CRASH FIX) ==================
+    // FIX 3: Images mate URL BASE_URL mathi set karyu
+    const getImage = (path) => {
+        if(!path) return 'https://via.placeholder.com/150';
+        const cleanPath = path.replace(/\\/g, '/');
+        return `${BASE_URL}/${cleanPath}`;
+    };
+
     const filteredUsers = users.filter(user =>
         (user.name?.toLowerCase() || '').includes(userSearch.toLowerCase()) ||
         (user.email?.toLowerCase() || '').includes(userSearch.toLowerCase())
@@ -186,7 +189,6 @@ const AdminDashboard = () => {
         (order.buyer?.name?.toLowerCase() || '').includes(orderSearch.toLowerCase()) ||
         (order.seller?.name?.toLowerCase() || '').includes(orderSearch.toLowerCase())
     );
-    // =========================================================================
 
     return (
         <div className="admin-wrap">
@@ -218,20 +220,17 @@ const AdminDashboard = () => {
 
             <div className="grid">
                 
-                {/* CATEGORIES COLUMN (NAVO SECTION) */}
+                {/* CATEGORIES COLUMN */}
                 <div className="cat-col panel">
                     <h2>Categories ({categories.length})</h2>
                     <ul className="cat-list">
-                        {categories.map(category => {
-                            const imagePath = category.imageUrl ? category.imageUrl.replace(/\\/g, '/') : '';
-                            const fullImageUrl = imagePath ? `${backendUrl}/${imagePath}` : 'https://via.placeholder.com/150';
-                            return (
-                                <li key={category.id} className="cat-item">
-                                    <img src={fullImageUrl} alt={category.name} />
-                                    <strong style={{ fontSize: '1.05em' }}>{category.name}</strong>
-                                </li>
-                            );
-                        })}
+                        {categories.map(category => (
+                            <li key={category.id} className="cat-item">
+                                {/* Using new getImage helper */}
+                                <img src={getImage(category.imageUrl)} alt={category.name} />
+                                <strong style={{ fontSize: '1.05em' }}>{category.name}</strong>
+                            </li>
+                        ))}
                     </ul>
                 </div>
 
@@ -264,27 +263,24 @@ const AdminDashboard = () => {
                     <h2>All Products ({filteredProducts.length})</h2>
                     <input className="search-input" type="text" placeholder="Search by product or seller..." value={productSearch} onChange={(e) => setProductSearch(e.target.value)} />
                     <ul className="list">
-                        {filteredProducts.map(product => {
-                            const imagePath = product.imageUrl ? product.imageUrl.replace(/\\/g, '/') : '';
-                            const fullImageUrl = imagePath ? `${backendUrl}/${imagePath}` : 'https://via.placeholder.com/150';
-                            return (
-                                <li key={product.id} className="list-item">
-                                    <div className="product-row">
-                                        <img src={fullImageUrl} alt={product.name} />
-                                        <div style={{ flexGrow: 1 }}>
-                                            <h4 style={{ margin: 0, marginBottom: '5px' }}>{product.name}</h4>
-                                            <p style={{ margin: '0 0 5px 0', fontWeight: '700' }}>₹{product.price}</p>
-                                            <p style={{ margin: 0, fontSize: '0.9em', color: '#4a5568' }}>
-                                                <strong>Seller:</strong> {product.shop?.owner?.name || 'N/A'}
-                                            </p>
-                                        </div>
-                                        <button onClick={() => handleDeleteProduct(product.id)} className="danger-btn" style={{alignSelf:'flex-start'}}>
-                                            Delete
-                                        </button>
+                        {filteredProducts.map(product => (
+                            <li key={product.id} className="list-item">
+                                <div className="product-row">
+                                    {/* Using new getImage helper */}
+                                    <img src={getImage(product.imageUrl)} alt={product.name} />
+                                    <div style={{ flexGrow: 1 }}>
+                                        <h4 style={{ margin: 0, marginBottom: '5px' }}>{product.name}</h4>
+                                        <p style={{ margin: '0 0 5px 0', fontWeight: '700' }}>₹{product.price}</p>
+                                        <p style={{ margin: 0, fontSize: '0.9em', color: '#4a5568' }}>
+                                            <strong>Seller:</strong> {product.shop?.owner?.name || 'N/A'}
+                                        </p>
                                     </div>
-                                </li>
-                            );
-                        })}
+                                    <button onClick={() => handleDeleteProduct(product.id)} className="danger-btn" style={{alignSelf:'flex-start'}}>
+                                        Delete
+                                    </button>
+                                </div>
+                            </li>
+                        ))}
                     </ul>
                 </div>
 
@@ -295,7 +291,6 @@ const AdminDashboard = () => {
                     <ul className="list">
                         {filteredOrders.map(order => (
                             <li key={order.id} className="list-item">
-                                {/* ... Order list item no badho code jem hato em j ... */}
                                  <div className="order-header">
                                     <div><strong style={{ fontSize: '1.05em' }}>Order #{order.id}</strong></div>
                                     <strong style={{ fontSize: '1.05em' }}>₹{order.totalAmount}</strong>
@@ -313,16 +308,13 @@ const AdminDashboard = () => {
                                 </div>
                                 <div className="order-items">
                                     <h5 style={{ margin: '0 0 8px 0', color: '#1a202c' }}>Items in this order:</h5>
-                                    {order.items.map(item => {
-                                        const imagePath = item.product.imageUrl ? item.product.imageUrl.replace(/\\/g, '/') : '';
-                                        const fullImageUrl = imagePath ? `${backendUrl}/${imagePath}` : 'https://via.placeholder.com/150';
-                                        return (
-                                            <div key={item.id} className="order-item">
-                                                <img src={fullImageUrl} alt={item.product.name} />
-                                                <span>{item.product.name} (Qty: {item.quantity})</span>
-                                            </div>
-                                        );
-                                    })}
+                                    {order.items.map(item => (
+                                        <div key={item.id} className="order-item">
+                                            {/* Using new getImage helper */}
+                                            <img src={getImage(item.product.imageUrl)} alt={item.product.name} />
+                                            <span>{item.product.name} (Qty: {item.quantity})</span>
+                                        </div>
+                                    ))}
                                 </div>
                             </li>
                         ))}

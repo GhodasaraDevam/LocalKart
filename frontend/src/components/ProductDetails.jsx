@@ -3,24 +3,23 @@ import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import Navbar from './navbar';
 import { useAuth } from '../context/authContext';
+import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
 
 // --- API Service Layer ---
-// API calls ne component thi alag, potana functions ma muki didha.
-// Vadhare mota project ma, aa ek alag file `api.js` ma hoy shake.
+// FIX: localhost hatavi ne BASE_URL use karyu
 const api = {
-    getProductById: (id) => axios.get(`http://localhost:5000/products/${id}`),
+    getProductById: (id) => axios.get(`${BASE_URL}/products/${id}`),
     addToCart: (productId, quantity) => {
         const token = localStorage.getItem('token');
         const config = {
             withCredentials: true,
             headers: token ? { Authorization: `Bearer ${token}` } : {}
         };
-        return axios.post("http://localhost:5000/cart/add", { productId, quantity }, config);
+        return axios.post(`${BASE_URL}/cart/add`, { productId, quantity }, config);
     }
 };
 
 // --- Custom Hook ---
-// Aa hook product data fetch karvani, loading and error state manage karvani badhi logic sambhalshe.
 const useProduct = (id) => {
     const [product, setProduct] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -43,8 +42,6 @@ const useProduct = (id) => {
 
 
 // --- UI Child Components ---
-// Page na alag-alag UI sections ne potana components ma todi didha.
-
 const PageLayout = ({ children }) => (
     <div className="min-h-screen bg-gray-50">
         <Navbar />
@@ -57,13 +54,13 @@ const PageLayout = ({ children }) => (
 const LoadingSpinner = () => <p className="text-gray-500 text-lg text-center">Loading...</p>;
 const ErrorMessage = ({ message }) => <p className="text-red-500 text-lg text-center">{message}</p>;
 
-const BACKEND_URL = "http://localhost:5000";
+// Hardcoded BACKEND_URL hatavi didhu
 
 const ProductImage = ({ imageUrl, name }) => (
     <div className="aspect-square ...">
         {imageUrl ? (
-            // AHIYA FIX KARO
-            <img src={`${BACKEND_URL}/${imageUrl}`} alt={name} className="w-full h-full object-cover" />
+            // FIX: BASE_URL use karyu image mate
+            <img src={`${BASE_URL}/${imageUrl.replace(/\\/g, '/')}`} alt={name} className="w-full h-full object-cover" />
         ) : (
             <div className="text-gray-400 text-6xl">📦</div>
         )}
@@ -114,7 +111,6 @@ const ProductInfo = ({ product, quantity, setQuantity, onAddToCart, onBuyNow }) 
 
 
 // --- Main ProductDetails Component ---
-// Have aa component ekdam clean and readable chhe.
 const ProductDetails = () => {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -129,12 +125,12 @@ const ProductDetails = () => {
         try {
             const response = await api.addToCart(product.id, quantity);
             alert(response.data.message || "Product added to cart!");
-            return true; // Indicate success
+            return true; 
         } catch (err) {
             console.error("Error adding to cart:", err.response?.data || err.message);
             const msg = err.response?.data?.error || "Failed to add product to cart";
             alert(msg);
-            return false; // Indicate failure
+            return false; 
         }
     };
 
