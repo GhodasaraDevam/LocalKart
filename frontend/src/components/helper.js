@@ -1,4 +1,10 @@
-// Ahi check thase ke tame local ma cho ke live
-export const BASE_URL = window.location.hostname === "localhost"
-  ? "http://localhost:5000"  // Tamara local backend no port
-  : "https://project-3-uq6t.onrender.com"; // Render ni link
+const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5001';
+
+export const BASE_URL = String(rawApiUrl).replace(/\/+$/, '');
+
+export const buildAssetUrl = (path) => {
+  if (!path) return '';
+  const normalized = String(path);
+  if (/^https?:\/\//i.test(normalized)) return normalized;
+  return `${BASE_URL}/${normalized.replace(/^\//, '')}`;
+};

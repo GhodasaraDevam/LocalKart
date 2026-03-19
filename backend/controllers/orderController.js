@@ -117,3 +117,44 @@ export const cancelUserOrder = async (req, res) => {
     res.status(500).json({ error: 'Failed to cancel the order.' });
   }
 };
+
+// GET tracking details for one order (buyer only)
+export const getUserOrderTracking = async (req, res) => {
+  const userId = req.user.id;
+  const orderId = Number(req.params.orderId);
+
+  if (!orderId || Number.isNaN(orderId)) {
+    return res.status(400).json({ error: 'Invalid order id.' });
+  }
+
+  try {
+    const order = await prisma.order.findFirst({
+      where: {
+        id: orderId,
+        buyerId: userId,
+      },
+      include: {
+        seller: {
+          include: {
+            shop: true,
+          },
+        },
+        items: {
+          include: {
+            product: true,
+          },
+        },
+        address: true,
+      },
+    });
+
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    return res.status(200).json(order);
+  } catch (error) {
+    console.error('Error fetching order tracking details:', error);
+    return res.status(500).json({ error: 'Server error while fetching order tracking details.' });
+  }
+};

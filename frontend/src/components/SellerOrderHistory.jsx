@@ -1,50 +1,30 @@
-// File: src/pages/SellerOrderHistory.jsx (NAVI FILE)
 import React, { useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
 import Navbar from '../components/navbar.jsx';
 import { Link } from 'react-router-dom';
-import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
-
-// Hardcoded API_BASE_URL hatavi didhu
-
-const getAuthConfig = () => {
-  // 1. localStorage mathi token medvo
-  const token = localStorage.getItem('token');
-
-  // 2. Jo token na male to khali object return karo
-  if (!token) {
-    console.error("Auth token not found in localStorage");
-    return {};
-  }
-
-  // 3. Header object banavi ne return karo
-  return {
-    headers: {
-      'Authorization': `Bearer ${token}`
-    }
-  };
-};
+import { orderService } from '../services/orderService';
 
 const SellerOrderHistory = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    const fetchHistory = async () => {
-      try {
-        // FIX: BASE_URL use karyu
-        const res = await axios.get(`${BASE_URL}/seller/orders/history`, getAuthConfig());
-        setOrders(res.data);
-      } catch (err) {
-        setError("Failed to load order history.");
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchHistory();
+  const fetchHistory = useCallback(async () => {
+    try {
+      setError(null);
+      setLoading(true);
+      const data = await orderService.getSellerOrderHistory();
+      setOrders(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setError("Failed to load order history.");
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchHistory();
+  }, [fetchHistory]);
 
   if (loading) return <div className="flex justify-center items-center h-screen"><p>Loading History...</p></div>;
   if (error) return <div className="flex justify-center items-center h-screen"><p className="text-red-500">{error}</p></div>;

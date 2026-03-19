@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import Navbar from './navbar';
+import { useToast } from '../context/ToastContext';
 
 const Contact = () => {
+  const toast = useToast();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -11,7 +13,7 @@ const Contact = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
     // Handle form submission
-    alert('Thank you for your message! We\'ll get back to you soon.');
+    toast.success('Thank you for your message! We will get back to you soon.');
     setFormData({ name: '', email: '', message: '' });
   };
 

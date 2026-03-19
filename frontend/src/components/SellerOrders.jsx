@@ -1,30 +1,23 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
 import Navbar from './navbar'; 
-import { useNavigate ,Link} from 'react-router-dom';
-import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
-
-// Hardcoded API_BASE_URL hatavi didhu
-
-const getAuthConfig = () => {
-  const token = localStorage.getItem('token');
-  return { headers: token ? { Authorization: `Bearer ${token}` } : {} };
-};
+import { Link } from 'react-router-dom';
+import { useToast } from '../context/ToastContext';
+import { orderService } from '../services/orderService';
 
 const STATUS_OPTIONS = ['PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'REJECTED'];
 
 const SellerOrders = () => {
+  const toast = useToast();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   const fetchOrders = useCallback(async () => {
+    setError(null);
     setLoading(true);
     try {
-      // FIX: BASE_URL use karyu
-      const res = await axios.get(`${BASE_URL}/seller/orders`, getAuthConfig());
-      // Orders ne date pramane sort kariye
-      const sortedOrders = res.data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      const data = await orderService.getSellerOrders();
+      const sortedOrders = [...(Array.isArray(data) ? data : [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       setOrders(sortedOrders);
     } catch (err) {
       setError("Failed to load orders. Please try again later.");
@@ -49,12 +42,11 @@ const SellerOrders = () => {
     );
 
     try {
-      // FIX: BASE_URL use karyu status update mate
-      await axios.put(`${BASE_URL}/seller/orders/${orderId}/status`, { status: newStatus }, getAuthConfig());
+      await orderService.updateSellerOrderStatus(orderId, newStatus);
       
     } catch (err) {
       const errorMessage = err.response?.data?.error || 'Failed to update status. Please try again.';
-      alert(`Error: ${errorMessage}`); 
+      toast.error(errorMessage); 
       
       // UI ne pachu juni (sachi) state par lai jao
       setOrders(originalOrders);
@@ -125,6 +117,7 @@ const SellerOrders = () => {
                     id={`status-${order.id}`}
                     value={order.status}
                     onChange={(e) => handleStatusChange(order.id, e.target.value)}
+                    disabled={loading}
                     className="mt-1 block w-full sm:w-auto pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md"
                   >
                     {STATUS_OPTIONS.map(status => (

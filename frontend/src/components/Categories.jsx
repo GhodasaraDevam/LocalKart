@@ -1,21 +1,20 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import axios from "axios";
 import Navbar from './navbar';
-import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
+import { buildAssetUrl } from "./helper";
+import { categoryService } from '../services/categoryService';
 
 // Hardcoded API_BASE_URL hatavi didhu
 
 const CategoryCard = ({ id, name, imageUrl, productCount }) => (
   <Link
-    to={`/products/category/${id}`}
+    to={`/products?category=${encodeURIComponent(name)}`}
     className="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition duration-300 flex flex-col items-center text-center group"
   >
     <div className="w-16 h-16 mb-3 rounded-lg bg-gray-100 flex items-center justify-center overflow-hidden transform group-hover:scale-110 transition-transform duration-300">
       {imageUrl ? (
         <img 
-        // FIX: BASE_URL use karyu images mate
-         src={`${BASE_URL}/${imageUrl.replace(/\\/g, "/")}`}
+         src={buildAssetUrl(imageUrl.replace(/\\/g, "/"))}
           alt={name}
           className="w-full h-full object-cover"
         />
@@ -36,9 +35,8 @@ const Categories = () => {
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        // FIX: BASE_URL use karyu API call mate
-        const response = await axios.get(`${BASE_URL}/categories`);
-        setCategories(response.data);
+        const data = await categoryService.getCategories();
+        setCategories(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error('Error fetching categories:', err);
         setCategories([]);

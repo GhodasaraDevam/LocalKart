@@ -4,6 +4,12 @@ A full-stack grocery delivery application built with React, Node.js, Express, an
 
 ## Features
 
+## SIH Presentation Pack
+
+- [Architecture Document](ARCHITECTURE.md)
+- [Demo Script (5-7 min)](DEMO_SCRIPT.md)
+- [Impact Statement & KPI Model](IMPACT.md)
+
 ### 🛍️ For Customers (Buyers)
 - Browse products by categories
 - Search and filter products

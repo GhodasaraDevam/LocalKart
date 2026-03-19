@@ -1,14 +1,22 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/authContext';
 import { useNavigate } from 'react-router-dom';
-import { BASE_URL } from "../components/helper"; // <-- AA HELPER FILE IMPORT JARURI CHE
+import { buildAssetUrl } from '../components/helper';
+import { useToast } from '../context/ToastContext';
+import { adminService } from '../services/adminService';
 
 const StatCard = ({ title, value, icon }) => (
     <div className="stat-card">
         <div className="stat-icon">{icon}</div>
         <div className="stat-value">{value}</div>
         <div className="stat-title">{title}</div>
+    </div>
+);
+
+const AdvancedStatChip = ({ label, value }) => (
+    <div style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(255,255,255,0.8)', border: '1px solid rgba(148,163,184,0.25)' }}>
+        <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>{label}</div>
+        <div style={{ fontSize: 18, fontWeight: 800, marginTop: 3 }}>{value}</div>
     </div>
 );
 
@@ -26,6 +34,7 @@ const AdminDashboard = () => {
 
     const [categories, setCategories] = useState([]);
     const navigate = useNavigate();
+    const toast = useToast();
     const { logout, user } = useAuth();
 
     // Inject component-scoped styles once
@@ -104,74 +113,89 @@ const AdminDashboard = () => {
         document.head.appendChild(style);
     }, []);
 
-    useEffect(() => {
-        const fetchData = async () => {
-            try {
-                const token = localStorage.getItem('token'); 
+    const fetchData = useCallback(async (silent = false) => {
+        try {
+            if (!silent) setLoading(true);
+            setError('');
 
-                if (!token) {
-                    setError('Authentication token nathi madyo. Fari login karva vinanti.');
-                    setLoading(false);
-                    return; 
-                }
+            const [usersRes, productsRes, ordersRes, statsRes, categoriesRes] = await Promise.all([
+                adminService.getUsers(),
+                adminService.getProducts(),
+                adminService.getOrders(),
+                adminService.getStats(),
+                adminService.getCategories(),
+            ]);
 
-                const config = {
-                    headers: {
-                        'Authorization': `Bearer ${token}`
-                    }
-                };
-
-                // FIX 1: Single quotes (') ni jagya e Backticks (`) use karya
-                const [usersRes, productsRes, ordersRes, statsRes, categoriesRes] = await Promise.all([
-                    axios.get(`${BASE_URL}/admin/users`, config),
-                    axios.get(`${BASE_URL}/admin/products`, config),
-                    axios.get(`${BASE_URL}/admin/orders`, config),
-                    axios.get(`${BASE_URL}/admin/stats`, config),
-                    axios.get(`${BASE_URL}/admin/categories`, config)
-                ]);
-                
-                setUsers(usersRes.data);
-                setProducts(productsRes.data);
-                setOrders(ordersRes.data);
-                setStats(statsRes.data);
-                setCategories(categoriesRes.data);
-
-            } catch (err) {
-                setError('Failed to fetch data. You might not have access.');
-                console.error(err);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchData();
+            setUsers(usersRes || []);
+            setProducts(productsRes || []);
+            setOrders(ordersRes || []);
+            setStats(statsRes || null);
+            setCategories(categoriesRes || []);
+        } catch (err) {
+            setError('Failed to fetch admin data. You might not have access.');
+            console.error(err);
+        } finally {
+            if (!silent) setLoading(false);
+        }
     }, []);
+
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
 
 
     const handleLogout = async () => {
       try {
-        // FIX 2: Localhost ni jagya e BASE_URL use karyu
-        await axios.post(`${BASE_URL}/logout`, {}, { withCredentials: true });
+                await adminService.logout();
         logout(); 
-        navigate('/login'); 
       } catch (err) {
         console.error("Logout failed:", err);
-        alert("Logout failed. Please try again.");
+                toast.error('Logout failed. Please try again.');
       }
     };
-    const handleDeleteUser = async (userId) => { /* ... code ... */ };
-    const handleDeleteProduct = async (productId) => { /* ... code ... */ };
-    const handleUpdateOrderStatus = async (orderId, newStatus) => { /* ... code ... */ };
+    const handleDeleteUser = async (userId) => {
+        if (!window.confirm('Delete this user? This action cannot be undone.')) return;
+        try {
+            await adminService.deleteUser(userId);
+            setUsers((prev) => prev.filter((item) => item.id !== userId));
+            setStats((prev) => (prev ? { ...prev, totalUsers: Math.max(0, Number(prev.totalUsers || 0) - 1) } : prev));
+            toast.success('User deleted successfully.');
+        } catch (err) {
+            toast.error(err?.response?.data?.error || 'Failed to delete user.');
+        }
+    };
+
+    const handleDeleteProduct = async (productId) => {
+        if (!window.confirm('Delete this product?')) return;
+        try {
+            await adminService.deleteProduct(productId);
+            setProducts((prev) => prev.filter((item) => item.id !== productId));
+            setStats((prev) => (prev ? { ...prev, totalProducts: Math.max(0, Number(prev.totalProducts || 0) - 1) } : prev));
+            toast.success('Product deleted successfully.');
+        } catch (err) {
+            toast.error(err?.response?.data?.error || 'Failed to delete product.');
+        }
+    };
+
+    const handleUpdateOrderStatus = async (orderId, newStatus) => {
+        try {
+            await adminService.updateOrderStatus(orderId, newStatus);
+            setOrders((prev) => prev.map((order) => (order.id === orderId ? { ...order, status: newStatus } : order)));
+            toast.success(`Order #${orderId} updated to ${newStatus}.`);
+        } catch (err) {
+            toast.error(err?.response?.data?.error || 'Failed to update order status.');
+            fetchData(true);
+        }
+    };
 
     if (loading) return <div style={{ padding: '50px' }}><h1>Loading Admin Data...</h1></div>;
     if (error) return <div style={{ padding: '50px' }}><p style={{ color: 'red' }}>{error}</p></div>;
 
     const orderStatuses = ['PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'REJECTED'];
 
-    // FIX 3: Images mate URL BASE_URL mathi set karyu
     const getImage = (path) => {
         if(!path) return 'https://via.placeholder.com/150';
-        const cleanPath = path.replace(/\\/g, '/');
-        return `${BASE_URL}/${cleanPath}`;
+        return buildAssetUrl(path.replace(/\\/g, '/'));
     };
 
     const filteredUsers = users.filter(user =>
@@ -189,6 +213,11 @@ const AdminDashboard = () => {
         (order.buyer?.name?.toLowerCase() || '').includes(orderSearch.toLowerCase()) ||
         (order.seller?.name?.toLowerCase() || '').includes(orderSearch.toLowerCase())
     );
+
+    const activeOrdersCount = orders.filter((order) => !['DELIVERED', 'CANCELLED', 'REJECTED'].includes(String(order.status || '').toUpperCase())).length;
+    const averageOrderValue = orders.length ? orders.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0) / orders.length : 0;
+    const deliveredOrders = orders.filter((order) => String(order.status || '').toUpperCase() === 'DELIVERED').length;
+    const fulfillmentRate = orders.length ? (deliveredOrders / orders.length) * 100 : 0;
 
     return (
         <div className="admin-wrap">
@@ -217,6 +246,22 @@ const AdminDashboard = () => {
                 </>
               )}
             </div>
+
+                        <div style={{ marginBottom: 24, padding: 16, borderRadius: 14, border: '1px solid rgba(99,102,241,0.2)', background: 'linear-gradient(90deg, rgba(238,242,255,0.9), rgba(255,247,237,0.9))' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+                                        <div>
+                                                <p style={{ margin: 0, fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', color: '#4f46e5' }}>SIH CONTROL CENTER</p>
+                                                <h3 style={{ margin: '4px 0 0 0' }}>Platform Health & Impact Snapshot</h3>
+                                        </div>
+                                        <button onClick={() => fetchData(true)} className="danger-btn" style={{ color: '#4f46e5', borderColor: 'rgba(79,70,229,0.2)' }}>Refresh Data</button>
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                                        <AdvancedStatChip label="Active Orders" value={activeOrdersCount} />
+                                        <AdvancedStatChip label="Avg Order Value" value={`₹${averageOrderValue.toFixed(0)}`} />
+                                        <AdvancedStatChip label="Fulfillment Rate" value={`${fulfillmentRate.toFixed(1)}%`} />
+                                        <AdvancedStatChip label="Total Categories" value={categories.length} />
+                                </div>
+                        </div>
 
             <div className="grid">
                 

@@ -1,0 +1,39 @@
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+
+# Dependencies
+node_modules/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment files
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Build outputs
+frontend/dist/
+frontend/dist-ssr/
+coverage/
+
+# Backend generated/cache
+backend/generated/
+backend/prisma/generated/
+
+# Runtime uploads / temp files
+backend/uploads/
+tmp/
+temp/
+
+# Optional archives
+*.zip
+*.tar
+*.tar.gz

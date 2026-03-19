@@ -1,10 +1,8 @@
 import bcrypt from 'bcrypt';
 import prisma from '../prisma/client.js';
-import { sendOtpEmail } from '../utils/sendotp.js';
 import jwt from 'jsonwebtoken';
-import { getProfile, updateProfile } from '../controllers/profilecontroller.js';
-import sendEmail from '../utils/sendEmail.js';
 import crypto from 'crypto';
+import { sendOtpEmail, sendPasswordReset } from '../services/emailService.js';
 
 // In-memory stores (use Redis in production)
 const emailOtpStore = new Map();
@@ -50,8 +48,8 @@ export const requestSignupOtp = async (req, res) => {
 
   try {
     if (email) {
-      // await sendOtpEmail(email, otp);   // send the otp in email
-      console.log(`Email OTP for ${email}: ${otp}`);
+      await sendOtpEmail(email, otp);
+      console.log(`Signup OTP email sent to ${email}`);
     } else {
       console.log(`SMS OTP for ${phone}: ${otp}`);
     }
@@ -87,15 +85,14 @@ export const verifySignupOtp = async (req, res) => {
   const { email, phone, password, role } = record.data;
 
   try {
-    // Store password as plain text as requested
-    const plainPassword = password;
+    const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await prisma.user.create({
       data: {
         name: 'User',
         email: email || null,
         phone: phone || null,
-        password: plainPassword,
+        password: hashedPassword,
         role: role.toUpperCase(),
       }
     });
@@ -174,9 +171,14 @@ export const login = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    // Password verification using plain text comparison
-    console.log("DEBUG: Verifying password (plain text)");
-    if (password !== user.password) {
+    // Password verification supports both hashed and legacy plain-text passwords
+    console.log("DEBUG: Verifying password (hashed/plain)");
+    const isBcryptHash = typeof user.password === 'string' && user.password.startsWith('$2');
+    const passwordValid = isBcryptHash
+      ? await bcrypt.compare(password, user.password)
+      : password === user.password;
+
+    if (!passwordValid) {
       console.log("DEBUG: Password verification failed");
       return res.status(401).json({ message: 'Invalid credentials' });
     }
@@ -224,9 +226,13 @@ export const signup = async (req, res) => {
   console.log("1. Signup function sharu thayo. Aavelo data:", req.body);
 
   try {
-    const { email, password, userType, phone, name, shopName } = req.body;
+    const normalizedEmail = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const normalizedPhone = typeof req.body.phone === 'string' ? req.body.phone.trim() : '';
+    const normalizedName = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    const normalizedShopName = typeof req.body.shopName === 'string' ? req.body.shopName.trim() : '';
+    const { password, userType } = req.body;
 
-    if (!email || !password || !userType || !name) {
+    if (!normalizedEmail || !password || !userType || !normalizedName) {
       return res.status(400).json({ message: 'Name, email, password, and user type are required.' });
     }
     
@@ -234,13 +240,18 @@ export const signup = async (req, res) => {
     const role = userType.toUpperCase();
     console.log("2. Validation pass thayu. User no role:", role);
 
-    if (role === 'SELLER' && !shopName) {
+    if (role === 'SELLER' && !normalizedShopName) {
       console.error("ERROR: SELLER mate shopName jaruri chhe, pan e malyu nahi.");
       return res.status(400).json({ message: 'Shop name is required for sellers.' });
     }
 
     const existingUser = await prisma.user.findFirst({
-      where: { OR: [{ email }, { phone }] }
+      where: {
+        OR: [
+          { email: normalizedEmail },
+          ...(normalizedPhone ? [{ phone: normalizedPhone }] : []),
+        ],
+      }
     });
 
     if (existingUser) {
@@ -252,36 +263,37 @@ export const signup = async (req, res) => {
     let newUser;
 
     if (role === 'SELLER') {
-      // <<<<<<<<<<<< STEP 3: SELLER block ma avyo ke nahi? >>>>>>>>>>>>>
-      console.log("3. SELLER vala block ma avyo. Shop nu naam:", shopName);
-      
+      console.log("3. SELLER vala block ma avyo. Shop nu naam:", normalizedShopName);
+
       try {
         newUser = await prisma.$transaction(async (tx) => {
-          // Pehla Shop banavo
-          const newShop = await tx.shop.create({
-            data: {
-              shopName: shopName,
-            },
-          });
-          console.log("4. Shop banavi. Navi shop no ID:", newShop.id);
-
-          // Pachi User banavo
           const user = await tx.user.create({
             data: {
-              name: name,
-              email: email,
+              name: normalizedName,
+              email: normalizedEmail,
               password: hashedPassword,
               role: 'SELLER',
-              phone: phone || null,
-              shopId: newShop.id,
+              phone: normalizedPhone || null,
             },
           });
+
+          const newShop = await tx.shop.create({
+            data: {
+              name: normalizedShopName,
+              ownerId: user.id,
+            },
+          });
+
+          await tx.user.update({
+            where: { id: user.id },
+            data: { shopId: newShop.id },
+          });
+
           console.log("5. User banavyo. Nava user no ID:", user.id, "ane shopId:", user.shopId);
-          return user;
+          return { ...user, shopId: newShop.id };
         });
       } catch (transactionError) {
         console.error("PRISMA TRANSACTION MA ERROR:", transactionError);
-        // Jo transaction fail thay to aa error aavshe
         return res.status(500).json({ message: 'Database transaction failed while creating seller.' });
       }
 
@@ -289,11 +301,11 @@ export const signup = async (req, res) => {
       console.log("3. BUYER vala (ELSE) block ma avyo.");
       newUser = await prisma.user.create({
         data: {
-          name: name,
-          email: email,
+          name: normalizedName,
+          email: normalizedEmail,
           password: hashedPassword,
           role: 'BUYER',
-          phone: phone || null,
+          phone: normalizedPhone || null,
         },
       });
     }
@@ -462,24 +474,12 @@ export const forgotPassword = async (req, res) => {
       },
     });
 
-    const resetUrl = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
-
-    const message = `
-      <h1>Password Reset Request</h1>
-      <p>Click this link to reset your password:</p>
-      <a href="${resetUrl}" target="_blank">Reset Password</a>
-      <p>This link is valid for 10 minutes.</p>
-    `;
-
-    await sendEmail({
-      email: user.email,
-      subject: 'LocalKart Password Reset',
-      message,
-    });
+    await sendPasswordReset(user.email, resetToken);
+    console.log(`Password reset email sent to ${user.email}`);
 
     res.status(200).json({ message: 'Email sent successfully' });
   } catch (error) {
-    console.error('Error in forgotPassword:', error); // AHI CONSOLE.LOG ADD KARYU
+    console.error('Error in forgotPassword:', error);
     
     // Error aave to token ne DB mathi kadhi nakho
     try {

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import axios from 'axios';
 import { Link } from 'react-router-dom';
-import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
+import { authService } from '../services/authService';
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState('');
@@ -14,8 +13,7 @@ const ForgotPassword = () => {
     setError('');
 
     try {
-      // FIX: BASE_URL add karyu
-      const { data } = await axios.post(`${BASE_URL}/forgot-password`, { email });
+      const data = await authService.forgotPassword({ email });
       setMessage(data.message);
     } catch (err) {
       setError(err.response?.data?.message || 'Something went wrong');

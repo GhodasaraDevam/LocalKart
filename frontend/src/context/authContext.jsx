@@ -1,7 +1,14 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { authService } from '../services/authService';
 
 const AuthContext = createContext(null);
+
+const AUTH_STORAGE_KEY = 'user';
+const TOKEN_STORAGE_KEY = 'token';
+const REMEMBER_KEY = 'rememberMe';
+
+const getStorage = (remember) => (remember ? localStorage : sessionStorage);
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
@@ -13,8 +20,11 @@ export function AuthProvider({ children }) {
         // App start thay tyare ek j var aa effect chalse
         // E check karse ke user/token localStorage ma chhe ke nai
         try {
-            const storedToken = localStorage.getItem('token');
-            const storedUser = localStorage.getItem('user');
+            const rememberMe = localStorage.getItem(REMEMBER_KEY) === 'true';
+            const storage = getStorage(rememberMe);
+
+            const storedToken = storage.getItem(TOKEN_STORAGE_KEY) || localStorage.getItem(TOKEN_STORAGE_KEY);
+            const storedUser = storage.getItem(AUTH_STORAGE_KEY) || localStorage.getItem(AUTH_STORAGE_KEY);
 
             if (storedToken && storedUser && storedUser !== "undefined") {
                 setToken(storedToken);
@@ -30,7 +40,35 @@ export function AuthProvider({ children }) {
         }
     }, []); // Empty array matlab ke aa fakt mount par chalse
 
-   const login = (data) => {
+    useEffect(() => {
+        const handleAuthExpired = () => {
+            localStorage.removeItem(AUTH_STORAGE_KEY);
+            localStorage.removeItem(TOKEN_STORAGE_KEY);
+            sessionStorage.removeItem(AUTH_STORAGE_KEY);
+            sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+            localStorage.removeItem(REMEMBER_KEY);
+            setUser(null);
+            setToken(null);
+            navigate('/login');
+        };
+
+        window.addEventListener('localkart:auth-expired', handleAuthExpired);
+        return () => window.removeEventListener('localkart:auth-expired', handleAuthExpired);
+    }, [navigate]);
+
+   const persistAuth = (userToSave, tokenToSave, remember = true) => {
+       localStorage.removeItem(AUTH_STORAGE_KEY);
+       localStorage.removeItem(TOKEN_STORAGE_KEY);
+       sessionStorage.removeItem(AUTH_STORAGE_KEY);
+       sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+
+       const storage = getStorage(remember);
+       storage.setItem(AUTH_STORAGE_KEY, JSON.stringify(userToSave));
+       storage.setItem(TOKEN_STORAGE_KEY, tokenToSave);
+       localStorage.setItem(REMEMBER_KEY, String(remember));
+   };
+
+   const login = (data, remember = true) => {
         // 'data' object mathi 'user' ane 'token' kadho
         const userToSave = data.user;
         const tokenToSave = data.token;
@@ -40,9 +78,8 @@ export function AuthProvider({ children }) {
             return; // Jo data barabar na hoy to aagal na vadho
         }
 
-        // localStorage ane state ma data set karo
-        localStorage.setItem('user', JSON.stringify(userToSave));
-        localStorage.setItem('token', tokenToSave);
+        // local/session storage ane state ma data set karo
+        persistAuth(userToSave, tokenToSave, remember);
         setUser(userToSave);
         setToken(tokenToSave);
 
@@ -54,10 +91,23 @@ export function AuthProvider({ children }) {
         }
     };
 
+    const loginWithCredentials = async ({ email, phone, password, remember = true }) => {
+        const data = await authService.login({ email, phone, password });
+        login(data, remember);
+        return data;
+    };
+
+    const registerWithCredentials = async ({ name, email, password, role = 'BUYER', shopName = '', phone = '' }) => {
+        return authService.register({ name, email, password, role, shopName, phone });
+    };
+
 
     const logout = () => {
-        localStorage.removeItem('user');
-        localStorage.removeItem('token');
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        sessionStorage.removeItem(AUTH_STORAGE_KEY);
+        sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+        localStorage.removeItem(REMEMBER_KEY);
         setUser(null);
         setToken(null);
         navigate('/login');
@@ -69,6 +119,8 @@ export function AuthProvider({ children }) {
         token,
         loading,
         login,
+        loginWithCredentials,
+        registerWithCredentials,
         logout,
        setAuthUser: setUser
     };

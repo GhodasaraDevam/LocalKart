@@ -1,418 +1,163 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
-import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
+import { motion } from 'framer-motion';
 
-// --- Data Separation ---
-const countryCodes = [
-    { code: '+1', flag: '🇺🇸', name: 'United States' },
-    { code: '+44', flag: '🇬🇧', name: 'United Kingdom' },
-    { code: '+91', flag: '🇮🇳', name: 'India' },
-    { code: '+86', flag: '🇨🇳', name: 'China' },
-    { code: '+33', flag: '🇫🇷', name: 'France' },
-    { code: '+49', flag: '🇩🇪', name: 'Germany' },
-    { code: '+81', flag: '🇯🇵', name: 'Japan' },
-    { code: '+7', flag: '🇷🇺', name: 'Russia' },
-    { code: '+52', flag: '🇲🇽', name: 'Mexico' },
-    { code: '+55', flag: '🇧🇷', name: 'Brazil' },
-];
-
-// --- Validation Helpers ---
-const validateEmail = (email) => {
-    if (!email) return 'Email is required.';
-    if (!/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email)) return 'Invalid email format.';
-    return '';
-};
-
-const validatePhoneNumber = (number) => {
-    if (!number) return 'Phone number is required.';
-    if (!/^\d+$/.test(number)) return 'Only digits allowed.';
-    if (number.length < 7 || number.length > 15) return 'Phone number must be 7–15 digits.';
-    return '';
-};
-
-const validatePassword = (password) => {
-    if (!password) return 'Password is required.';
-    if (password.length < 6) return 'Password must be at least 6 characters.';
-    return '';
-};
-
-
-// --- Child Component: LoginForm ---
-const LoginForm = ({ onGoogleLogin }) => {
-    const { login } = useAuth();
-    const navigate = useNavigate();
-
-    const [loginMethod, setLoginMethod] = useState('email');
-    const [showCountryCodeDropdown, setShowCountryCodeDropdown] = useState(false);
-    const [selectedCountry, setSelectedCountry] = useState(countryCodes[2]); 
-    
-    const [email, setEmail] = useState('');
-    const [emailError, setEmailError] = useState('');
-    
-    const [phoneNumber, setPhoneNumber] = useState('');
-    const [phoneNumberError, setPhoneNumberError] = useState('');
-    
-    const [password, setPassword] = useState('');
-    const [passwordError, setPasswordError] = useState('');
-
-    const [error, setError] = useState('');
-    
-    const handleLogin = async (e) => {
-        e.preventDefault();
-        setEmailError('');
-        setPhoneNumberError('');
-        setPasswordError('');
-        setError('');
-
-        const emailErr = loginMethod === 'email' ? validateEmail(email) : '';
-        const phoneErr = loginMethod === 'phone' ? validatePhoneNumber(phoneNumber) : '';
-        const passwordErr = validatePassword(password);
-
-        if (emailErr || phoneErr || passwordErr) {
-            setEmailError(emailErr);
-            setPhoneNumberError(phoneErr);
-            setPasswordError(passwordErr);
-            return;
-        }
-
-        const payload = loginMethod === 'email' 
-            ? { email, password } 
-            : { phone: `${phoneNumber}`, password };
-
-        try {
-            // FIX: BASE_URL use karyu
-            const res = await fetch(`${BASE_URL}/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-                credentials: 'include', 
-            });
-
-            const data = await res.json();
-
-            if (!res.ok) {
-                throw new Error(data.message || 'Invalid credentials');
-            }
-        
-            login(data);
-
-            // FIX: ROLE BASED REDIRECT LOGIC ADD KARYU
-            if (data.user && data.user.role === 'ADMIN') {
-                navigate('/admin/dashboard');
-            } else {
-                navigate('/');
-            }
-
-        } catch (err) {
-            console.error(err);
-            setError('Server error. Please try again later.');
-        }
-    };
-    
-    return (
-        <div className="bg-white p-5 rounded-lg w-full max-w-md px-4 sm:px-8">
-            <h1 className="text-2xl font-bold text-center mb-4 text-gray-800">Login</h1>
-            {error && <div className="mb-4 p-2 bg-red-100 text-red-700 rounded text-sm">{error}</div>}
-
-            <div className="flex rounded-full mb-6 gap-x-2">
-                <button 
-                    className={`flex-1 py-2 px-4 rounded-full text-sm font-medium transition-colors ${
-                        loginMethod === 'email' 
-                        ? 'text-blue-600 border-blue-600 shadow-md border' 
-                        : 'text-gray-500 border-gray-300 border hover:bg-gray-50'
-                    }`} 
-                    onClick={() => setLoginMethod('email')}
-                >
-                    📧 Email
-                </button>
-                <button 
-                    className={`flex-1 py-2 px-4 rounded-full text-sm font-medium transition-colors ${
-                        loginMethod === 'phone' 
-                        ? 'text-blue-600 border-blue-600 shadow-md border' 
-                        : 'text-gray-500 border-gray-300 border hover:bg-gray-50'
-                    }`} 
-                    onClick={() => setLoginMethod('phone')}
-                >
-                    📱 Phone
-                </button>
-            </div>
-
-            <div className="space-y-3 mb-3 relative">
-                {loginMethod === 'email' ? (
-                    <>
-                        <input 
-                            type="email" 
-                            placeholder="Email" 
-                            className={`w-full px-3 py-2 border rounded-md ${emailError ? 'border-red-500' : 'border-gray-300'}`} 
-                            value={email} 
-                            onChange={(e) => {
-                                setEmail(e.target.value);
-                                if (emailError) setEmailError('');
-                            }} 
-                            onBlur={() => setEmailError(validateEmail(email))} 
-                        />
-                        {emailError && <p className="text-red-500 text-xs">{emailError}</p>}
-                    </>
-                ) : (
-                    <>
-                        <div className={`flex items-center w-full border rounded-md ${phoneNumberError ? 'border-red-500' : 'border-gray-300'}`}>
-                            <div 
-                                className="flex items-center px-3 py-2 cursor-pointer border-r" 
-                                onClick={() => setShowCountryCodeDropdown(!showCountryCodeDropdown)}
-                            >
-                                <span className="mr-2">{selectedCountry.flag}</span>
-                                <span>{selectedCountry.code}</span>
-                            </div>
-                            <input 
-                                type="tel" 
-                                placeholder="Phone Number" 
-                                className="flex-1 px-3 py-2 bg-transparent" 
-                                value={phoneNumber} 
-                                onChange={(e) => {
-                                    setPhoneNumber(e.target.value);
-                                    if (phoneNumberError) setPhoneNumberError('');
-                                }} 
-                                onBlur={() => setPhoneNumberError(validatePhoneNumber(phoneNumber))}
-                            />
-                        </div>
-                        {phoneNumberError && <p className="text-red-500 text-xs">{phoneNumberError}</p>}
-                        {showCountryCodeDropdown && (
-                            <div className="absolute z-10 w-full bg-white border rounded-md shadow-lg max-h-60 overflow-y-auto mt-1">
-                                {countryCodes.map((country) => (
-                                    <div 
-                                        key={country.code} 
-                                        className="px-3 py-2 cursor-pointer hover:bg-gray-100 flex items-center"
-                                        onClick={() => {
-                                            setSelectedCountry(country);
-                                            setShowCountryCodeDropdown(false);
-                                        }}
-                                    >
-                                        <span className="mr-2">{country.flag}</span>
-                                        <span className="font-medium">{country.code}</span>
-                                        <span className="ml-2 text-gray-600 text-sm">{country.name}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </>
-                )}
-
-                <input 
-                    type="password" 
-                    placeholder="Password" 
-                    className={`w-full px-3 py-2 border rounded-md ${passwordError ? 'border-red-500' : 'border-gray-300'}`} 
-                    value={password} 
-                    onChange={(e) => {
-                        setPassword(e.target.value);
-                        if (passwordError) setPasswordError('');
-                    }} 
-                    onBlur={() => setPasswordError(validatePassword(password))} 
-                />
-                {passwordError && <p className="text-red-500 text-xs">{passwordError}</p>}
-            </div>
-
-            <div className="text-right mb-3">
-                <button onClick={() => navigate('/forgot-password')} className="text-xs text-blue-600 hover:underline">
-                    Forgot Password?
-                </button>
-            </div>
-
-            <button onClick={handleLogin} className="w-full bg-blue-600 text-white py-2 rounded-full font-semibold text-sm hover:bg-blue-700 transition-colors">
-                Login
-            </button>
-
-            <p className="text-center text-xs mt-3">
-                <span className="font-bold">Don't have an Account?</span>{' '}
-                <button onClick={() => navigate('/signup')} className="text-blue-600 font-semibold cursor-pointer hover:underline">
-                    Signup
-                </button>
-            </p>
-
-            <div className="flex items-center my-3">
-                <div className="flex-grow border-t border-gray-200"></div>
-                <span className="mx-3 text-gray-500 text-xs">Or</span>
-                <div className="flex-grow border-t border-gray-200"></div>
-            </div>
-
-            <button className="w-full bg-gray-50 text-black py-2 font-medium rounded-full hover:bg-gray-100 flex items-center justify-center border border-gray-300 transition-colors" onClick={onGoogleLogin}>
-                <img src="https://developers.google.com/identity/images/g-logo.png" alt="Google logo" className="w-5 h-5" />
-                <span className="ml-2 font-bold">Continue with Google</span>
-            </button>
-        </div>
-    );
-};
-
-
-// --- Child Component: VerificationForm ---
-const VerificationForm = ({ target, onBack }) => {
-    const { login } = useAuth();
-    const navigate = useNavigate();
-
-    const [verificationCode, setVerificationCode] = useState(['', '', '', '', '', '']);
-    const [otpError, setOtpError] = useState('');
-    const inputRefs = useRef([]);
-
-    useEffect(() => {
-        inputRefs.current[0]?.focus();
-    }, []);
-
-    const handleCodeChange = (e, index) => {
-        const { value } = e.target;
-        if (/^\d*$/.test(value) && value.length <= 1) {
-            const newCode = [...verificationCode];
-            newCode[index] = value;
-            setVerificationCode(newCode);
-            setOtpError('');
-            if (value && index < inputRefs.current.length - 1) {
-                inputRefs.current[index + 1]?.focus();
-            }
-        }
-    };
-
-    const handleCodeKeyDown = (e, index) => {
-        if (e.key === 'Backspace' && verificationCode[index] === '' && index > 0) {
-            inputRefs.current[index - 1]?.focus();
-        }
-    };
-
-    const handleVerifyOtp = async () => {
-        const enteredOtp = verificationCode.join('');
-        if (enteredOtp.length !== 6) {
-            setOtpError('Please enter all 6 digits');
-            return;
-        }
-
-        try {
-            // FIX: BASE_URL use karyu
-            const res = await fetch(`${BASE_URL}/verify-login-otp`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    identifier: target,
-                    otp: enteredOtp
-                }),
-                credentials: 'include', 
-            });
-            
-            const data = await res.json();
-            
-            if (res.ok) {
-                login(data.user); 
-                navigate('/');
-            } else {
-                setOtpError(data.message || 'Invalid OTP');
-            }
-        } catch (err) {
-            console.error('OTP verification error:', err);
-            setOtpError('Network error. Please try again.');
-        }
-    };
-    
-    return (
-        <div className="bg-white p-5 rounded-lg w-full max-w-md px-4 sm:px-8 text-center shadow-md">
-            <h1 className="text-2xl font-bold mb-4 text-gray-800">Enter verification code</h1>
-            <p className="text-gray-600 mb-2">We sent a 6-digit code to</p>
-            <p className="text-gray-800 font-semibold text-lg mb-6">{target}</p>
-
-            <div className="flex justify-center gap-x-2 mb-6">
-                {verificationCode.map((digit, index) => (
-                    <input 
-                        key={index} 
-                        type="text" 
-                        maxLength="1" 
-                        className="w-12 bg-white h-14 text-center text-2xl font-bold border border-gray-300 rounded-md focus:border-blue-500 focus:ring-1 focus:ring-blue-500" 
-                        value={digit} 
-                        onChange={(e) => handleCodeChange(e, index)} 
-                        onKeyDown={(e) => handleCodeKeyDown(e, index)} 
-                        ref={(el) => (inputRefs.current[index] = el)} 
-                    />
-                ))}
-            </div>
-
-            {otpError && <p className="text-red-500 text-xs mt-1 mb-4">{otpError}</p>}
-
-            <button 
-                onClick={handleVerifyOtp} 
-                className="w-full bg-blue-600 text-white py-2 font-semibold text-sm hover:bg-blue-700 rounded-full transition-colors mb-4"
-            >
-                Verify
-            </button>
-
-            <button 
-                onClick={onBack} 
-                className="text-blue-600 hover:underline text-sm"
-            >
-                Back to login
-            </button>
-        </div>
-    );
-};
-
-
-// --- Main Parent Component: Login ---
 export default function Login() {
-    const { login } = useAuth();
-    const navigate = useNavigate();
+  const [showPassword, setShowPassword] = useState(false);
+  const [form, setForm] = useState({ email: '', password: '', remember: true });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { loginWithCredentials } = useAuth();
 
-    const [currentPage, setCurrentPage] = useState('login'); 
-    const [verificationTarget, setVerificationTarget] = useState('');
-    const [error, setError] = useState('');
+  const handleChange = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
 
-    useEffect(() => {
-        const handleMessage = (event) => {
-            // FIX: Security check mate BASE_URL sathe compare karo
-            if (event.origin !== BASE_URL && event.origin !== "http://localhost:5000") return;
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
 
-            const { user, token, error } = event.data;
+    if (!form.email.trim()) {
+      setError('Email is required');
+      return;
+    }
+    if (!form.password.trim()) {
+      setError('Password is required');
+      return;
+    }
 
-            if (error) {
-                console.error("Google Login Error:", error);
-                setError("Google login failed. Please try again.");
-                return;
-            }
+    try {
+      setLoading(true);
+      await loginWithCredentials({
+        email: form.email.trim(),
+        password: form.password,
+        remember: form.remember,
+      });
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Login failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-            if (user && token) {
-                login({ user, token }); 
-                // Role based redirect for Google login
-                if (user.role === 'ADMIN') {
-                    navigate('/admin/dashboard');
-                } else {
-                    navigate('/');
-                }
-            }
-        };
+  return (
+    <div className="relative min-h-screen overflow-hidden bg-[#f4f3f8]">
+      <div className="absolute inset-0 bg-gradient-to-r from-[#ebe8ff]/45 via-transparent to-[#ffeedd]/45" />
 
-        window.addEventListener("message", handleMessage);
-        return () => window.removeEventListener("message", handleMessage);
-    }, [login, navigate]);
+      <div className="absolute top-14 left-14 w-20 h-20 rounded-[24px] bg-[#b7a9f8] rotate-12 grid place-items-center shadow-sm">
+        <span className="material-symbols-outlined text-white" style={{ fontSize: '24px' }}>shopping_bag</span>
+      </div>
 
-    const handleGoogleLogin = () => {
-        // FIX: Google Auth Link Update
-        window.open(`${BASE_URL}/auth/google`, 'GoogleLoginPopup', 'width=500,height=600');
-    };
+      <div className="absolute left-8 top-[52%] w-12 h-12 rounded-full bg-white/70 grid place-items-center shadow-sm border border-white">
+        <span className="material-symbols-outlined text-[#b9adf7]" style={{ fontSize: '20px' }}>location_on</span>
+      </div>
 
-    return (
-        <div className="min-h-screen bg-white flex flex-col items-center pt-0 font-sans">
-            <style>{`html, body { margin: 0; padding: 0; overflow-x: hidden; }`}</style>
-            <header className="w-full mb-4 relative">
-                <div className="flex justify-center items-center py-3 bg-white shadow-sm">
-                    <span className="text-2xl font-bold text-gray-800 tracking-wider">
-                        <span>L</span><span className="text-blue-600">O</span>CALKART
-                    </span>
-                </div>
-            </header>
+      <div className="absolute left-5 bottom-6 w-8 h-8 rounded-full bg-white/80 border border-slate-200 grid place-items-center shadow-sm">
+        <span className="material-symbols-outlined text-slate-600" style={{ fontSize: '18px' }}>dark_mode</span>
+      </div>
 
-            {currentPage === 'login' ? (
-                <LoginForm 
-                    onGoogleLogin={handleGoogleLogin} 
+      <div className="absolute right-14 bottom-16 w-16 h-16 rounded-[18px] bg-[#f2bf90] -rotate-12 grid place-items-center shadow-sm">
+        <span className="material-symbols-outlined text-white" style={{ fontSize: '24px' }}>nutrition</span>
+      </div>
+
+      <div className="relative z-10 min-h-screen grid place-items-center px-4">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className="w-full max-w-[360px] bg-white/78 backdrop-blur-sm border border-white rounded-[24px] shadow-[0_16px_45px_rgba(21,25,40,0.06)] px-9 py-10"
+        >
+          <div className="flex flex-col items-center text-center">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#6b4cf6] to-[#ff8b4a] grid place-items-center shadow-md shadow-[#6b4cf6]/25">
+              <span className="material-symbols-outlined text-white" style={{ fontSize: '24px' }}>home</span>
+            </div>
+
+            <h1 className="mt-5 text-[44px] leading-none font-bold text-[#101828]">LocalKart</h1>
+            <p className="mt-2 text-slate-500">Hyperlocal. Fresh. Fast.</p>
+
+            <div className="mt-8 w-full grid grid-cols-2 gap-3">
+              <button type="button" className="h-11 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm font-semibold flex items-center justify-center gap-2">
+                <span className="text-[#ea4335] font-bold">G</span>
+                Google
+              </button>
+              <button type="button" className="h-11 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm font-semibold flex items-center justify-center gap-2">
+                <span className="text-black text-base leading-none"></span>
+                Apple
+              </button>
+            </div>
+
+            <div className="mt-7 w-full flex items-center gap-3">
+              <div className="h-px bg-slate-200 flex-1" />
+              <p className="text-[11px] tracking-[0.18em] font-semibold text-slate-500">OR CONTINUE WITH</p>
+              <div className="h-px bg-slate-200 flex-1" />
+            </div>
+
+            <form className="mt-7 w-full" onSubmit={handleSubmit}>
+              <input
+                type="email"
+                placeholder="Email address"
+                value={form.email}
+                onChange={(e) => handleChange('email', e.target.value)}
+                className="w-full h-12 rounded-xl border border-slate-200 bg-[#fdfdff] px-4 text-slate-700 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6b4cf6]/20"
+              />
+
+              <div className="mt-3 relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Password"
+                  value={form.password}
+                  onChange={(e) => handleChange('password', e.target.value)}
+                  className="w-full h-12 rounded-xl border border-slate-200 bg-[#fdfdff] px-4 pr-11 text-slate-700 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6b4cf6]/20"
                 />
-            ) : (
-                <VerificationForm 
-                    target={verificationTarget} 
-                    onBack={() => setCurrentPage('login')} 
-                />
-            )}
-        </div>
-    );
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
+                    {showPassword ? 'visibility_off' : 'visibility'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between text-sm">
+                <label className="flex items-center gap-2 text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={form.remember}
+                    onChange={(e) => handleChange('remember', e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-[#6b4cf6] focus:ring-[#6b4cf6]"
+                  />
+                  Remember me
+                </label>
+                <Link to="/forgot-password" className="text-[#6b4cf6] font-semibold hover:underline">
+                  Forgot Password?
+                </Link>
+              </div>
+
+              {error && <p className="mt-3 text-left text-sm text-red-500">{error}</p>}
+
+              <motion.button
+                type="submit"
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.99 }}
+                disabled={loading}
+                className="mt-4 w-full h-12 rounded-xl bg-gradient-to-r from-[#6b4cf6] to-[#6947f0] text-white font-bold shadow-[0_10px_20px_rgba(107,76,246,0.28)]"
+              >
+                {loading ? 'Signing in...' : 'Login to account →'}
+              </motion.button>
+            </form>
+
+            <p className="mt-7 text-sm text-slate-500">
+              Don't have an account?{' '}
+              <Link to="/signup" className="text-[#ff7a18] font-semibold hover:underline">
+                Sign up for free
+              </Link>
+            </p>
+          </div>
+        </motion.div>
+      </div>
+    </div>
+  );
 }

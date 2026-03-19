@@ -2,7 +2,7 @@
 
 import express from 'express';
 import passport from 'passport';
-import upload from '../middlewares/multer.js'; // <-- AA LINE ADD KARO
+import upload from '../middlewares/multer.js';
 
 
 import {
@@ -22,23 +22,21 @@ import { getProfile, updateProfile } from '../controllers/profilecontroller.js';
 
 import {
   createShop,
-  updateShop, 
+  updateShop,
   addCategory,
   addProduct,
   getSellerProducts,
   getSellerShop,
-  updateProduct, // <-- AA IMPORT ADD KARO
-  deleteProduct, // <-- AA IMPORT ADD KARO
+  updateProduct,
+  deleteProduct,
 } from "../controllers/sellerController.js";
 
-import { verifyToken, isSeller,isAdmin  } from "../middlewares/authMiddleware.js";
+import { verifyToken, isSeller, isAdmin, isSelfOrAdmin } from "../middlewares/authMiddleware.js";
 import { getAllUsers , getAllProductsForAdmin ,getAllOrdersForAdmin,deleteUser,deleteadminProduct,
           updateOrderStatusadmin,
           getDashboardStats,
           getAllCategoriesadmin,
 } from '../controllers/adminController.js'; 
-
-import { createCategory } from '../controllers/categoryController.js';
 
 import {
   getAllCategories,
@@ -52,6 +50,8 @@ import {
   addToCart,
   getCartItems,
   removeFromCart,
+  updateCartItem,
+  removeFromCartByProduct,
   checkout,
   debugAllCartItems
 } from "../controllers/cartController.js";
@@ -65,18 +65,19 @@ import {
 
 
 import { getAddresses, addAddress } from '../controllers/addressController.js';
-import { processCheckout } from '../controllers/checkoutController.js';
 
-
-import { getUserOrders, cancelUserOrder,getUserOrderHistory} from '../controllers/orderController.js';
+import { getUserOrders, cancelUserOrder, getUserOrderHistory, getUserOrderTracking } from '../controllers/orderController.js';
 
 import { downloadInvoice } from '../controllers/invoiceController.js';
+import { notifyAdmin } from '../controllers/emailController.js';
 
 const router = express.Router();
 
 // ----------------- AUTH -----------------
 router.post('/signup', signup);
 router.post('/login', login);
+router.post('/api/auth/register', signup);
+router.post('/api/auth/login', login);
 router.post('/request-signup-otp', requestSignupOtp);
 router.post('/verify-signup-otp', verifySignupOtp);
 router.post('/request-phone-otp', requestPhoneOtp);
@@ -94,8 +95,8 @@ router.get(
 );
 
 // ----------------- PROFILE -----------------
-router.get('/profile/:id', getProfile);
-router.put('/profile/:id', updateProfile);
+router.get('/profile/:id', verifyToken, isSelfOrAdmin, getProfile);
+router.put('/profile/:id', verifyToken, isSelfOrAdmin, updateProfile);
 
 // ----------------- PROTECTED SELLER ROUTES -----------------
 
@@ -136,6 +137,7 @@ router.delete("/admin/products/:id", verifyToken, isAdmin, deleteadminProduct);
 router.put("/admin/orders/:id/status", verifyToken, isAdmin, updateOrderStatusadmin);
 router.get("/admin/stats", verifyToken, isAdmin, getDashboardStats);
 router.get("/admin/categories", verifyToken, isAdmin, getAllCategoriesadmin);
+router.post('/admin/notify-email', verifyToken, isAdmin, notifyAdmin);
 // ----------------- BUYER ROUTES -----------------
 
 // Get all categories
@@ -143,6 +145,7 @@ router.get("/categories", getAllCategories);
 
 // Get all products (public route)
 router.get("/products", getAllProducts);
+router.get('/api/products', getAllProducts);
 
 router.get('/products/all', getAllProductsWithShop);
 
@@ -151,14 +154,23 @@ router.get("/products/category/:categoryId", getProductsByCategory);
 
 // Get product details (this should be after the category route)
 router.get("/products/:id", getProductById);
+router.get('/api/products/:id', getProductById);
 
 // ----------------- CART ROUTES -----------------
 router.post("/cart/add", verifyToken, addToCart);
 router.get("/cart", verifyToken, getCartItems);
+router.put('/cart/update', verifyToken, updateCartItem);
+router.delete('/cart/remove', verifyToken, removeFromCartByProduct);
 router.delete("/cart/:id", verifyToken, removeFromCart);
+
+router.post('/api/cart/add', verifyToken, addToCart);
+router.get('/api/cart', verifyToken, getCartItems);
+router.put('/api/cart/update', verifyToken, updateCartItem);
+router.delete('/api/cart/remove', verifyToken, removeFromCartByProduct);
 
 // Checkout
 router.post("/checkout", verifyToken, checkout);
+router.post('/api/orders/create', verifyToken, checkout);
 
 // DEBUG: Get all cart items (temporary endpoint for debugging)
 router.get("/debug/cart/all", debugAllCartItems);
@@ -176,6 +188,8 @@ router.get('/seller/orders/history', verifyToken,isSeller, getSellerOrderHistory
 router.get('/orders', verifyToken, getUserOrders);
 router.put('/orders/:orderId/cancel', verifyToken, cancelUserOrder);
 router.get('/orders/history', verifyToken, getUserOrderHistory);
+router.get('/orders/:orderId/tracking', verifyToken, getUserOrderTracking);
+router.get('/api/orders/user', verifyToken, getUserOrders);
 // ----------------- ADDRESS ROUTES -----------------
 router.get("/addresses", verifyToken, getAddresses);
 router.post("/address", verifyToken, addAddress);
@@ -183,8 +197,4 @@ router.post("/address", verifyToken, addAddress);
 
 // GET /api/v1/invoices/:orderId
 router.get('/invoices/:orderId', verifyToken, downloadInvoice);
-
-
-// ----------------- CHECKOUT ROUTE -----------------
-router.post("/checkout", verifyToken, processCheckout);
 export default router;

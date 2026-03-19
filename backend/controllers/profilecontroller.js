@@ -1,3 +1,4 @@
+import bcrypt from 'bcrypt';
 import prisma from '../prisma/client.js';
 
 // GET profile
@@ -35,15 +36,26 @@ export const updateProfile = async (req, res) => {
 
     const { name, email, phone, password } = req.body;
 
-    const dataToUpdate = {
-      name,
-      email,
-      phone,
-    };
+    const dataToUpdate = {};
 
-    // Jo navo password aavyo hoy to j ene DIRECTLY save karo
+    if (typeof name === 'string' && name.trim()) {
+      dataToUpdate.name = name.trim();
+    }
+
+    if (typeof email === 'string' && email.trim()) {
+      dataToUpdate.email = email.trim().toLowerCase();
+    }
+
+    if (typeof phone === 'string') {
+      dataToUpdate.phone = phone.trim() || null;
+    }
+
     if (password) {
-      dataToUpdate.password = password; // Hashing kadhi nakhyu
+      dataToUpdate.password = await bcrypt.hash(password, 10);
+    }
+
+    if (Object.keys(dataToUpdate).length === 0) {
+      return res.status(400).json({ error: 'No valid profile fields provided.' });
     }
 
     const updatedUser = await prisma.user.update({

@@ -63,16 +63,15 @@ export const getProductById = async (req, res) => {
 export const getAllProductsWithShop = async (req, res) => {
   try {
     const products = await prisma.product.findMany({
+      where: {
+        isAvailable: true,
+      },
       orderBy: {
         createdAt: 'desc',
       },
       include: {
-        category: true, // Category details
-        seller: {
-          include: {
-            shop: true, // Seller ni sathe shop ni details (city ahiya chhe)
-          },
-        },
+        category: true,
+        shop: true,
       },
     });
     res.status(200).json(products);

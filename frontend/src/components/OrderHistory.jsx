@@ -1,16 +1,7 @@
-// File: src/pages/OrderHistory.jsx (UPDATED)
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
 import Navbar from '../components/navbar.jsx';
 import { Link } from 'react-router-dom';
-import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
-
-// Hardcoded API_BASE_URL hatavi didhu
-
-const getAuthConfig = () => {
-  const token = localStorage.getItem('token');
-  return { headers: token ? { Authorization: `Bearer ${token}` } : {} };
-};
+import { orderService } from '../services/orderService';
 
 const getStatusBadgeColor = (status) => {
     switch (status) {
@@ -30,9 +21,8 @@ const OrderHistory = () => {
   useEffect(() => {
     const fetchOrderHistory = async () => {
       try {
-        // FIX: BASE_URL use karyu
-        const res = await axios.get(`${BASE_URL}/orders/history`, getAuthConfig());
-        setOrders(res.data);
+        const data = await orderService.getOrderHistory();
+        setOrders(Array.isArray(data) ? data : []);
       } catch (err) {
         setError("Could not fetch order history.");
         console.error("Error fetching order history:", err);
@@ -48,28 +38,7 @@ const OrderHistory = () => {
     setError(null); 
     
     try {
-      const token = localStorage.getItem('token'); 
-
-      if (!token) {
-        setError("User not authenticated. Please log in again.");
-        setDownloadingId(null);
-        return; 
-      }
-
-      const config = {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        },
-        responseType: 'blob', 
-      };
-
-      // FIX: BASE_URL use karyu
-      const response = await axios.get(
-        `${BASE_URL}/invoices/${orderId}`,
-        config 
-      );
-
-      const file = new Blob([response.data], { type: 'application/pdf' });
+      const file = new Blob([await orderService.downloadInvoice(orderId)], { type: 'application/pdf' });
       const fileURL = URL.createObjectURL(file);
 
       const link = document.createElement('a');

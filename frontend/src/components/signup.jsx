@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
-import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
+import { motion } from 'framer-motion';
 
 const countryCodes = [
   { code: '+1', flag: '🇺🇸', name: 'United States' },
@@ -17,453 +17,212 @@ const countryCodes = [
 ];
 
 export default function Signup() {
-  const [signupMethod, setSignupMethod] = useState('email');
-  const [name, setName] = useState(''); 
-  const [nameError, setNameError] = useState(''); 
-  const [signupEmail, setSignupEmail] = useState('');
-  const [signupPassword, setSignupPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [userType, setUserType] = useState('buyer');
-  const [signupEmailError, setSignupEmailError] = useState('');
-  const [signupPasswordError, setSignupPasswordError] = useState('');
-  const [confirmPasswordError, setConfirmPasswordError] = useState('');
-  const [currentPage, setCurrentPage] = useState('signup');
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [phoneNumberError, setPhoneNumberError] = useState('');
-  const [showCountryCodeDropdown, setShowCountryCodeDropdown] = useState(false);
-  const [selectedCountry, setSelectedCountry] = useState({ code: '+91', flag: '🇮🇳', name: 'India' });
-  const [verificationTarget, setVerificationTarget] = useState('');
-  const [verificationCode, setVerificationCode] = useState(['', '', '', '', '', '']);
-  const [otpError, setOtpError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const inputRefs = useRef([]);
+  const [success, setSuccess] = useState('');
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    password: '',
+    confirmPassword: '',
+    shopName: '',
+    location: '',
+    role: 'BUYER',
+    termsAccepted: false,
+  });
+
+  const { registerWithCredentials } = useAuth();
   const navigate = useNavigate();
-  const { login } = useAuth();
 
-  const validateName = (name) => {
-    if (!name) return 'Name is required.';
+  const handleChange = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const validate = () => {
+    if (!form.name.trim()) return 'Full Name is required';
+    if (!form.email.trim()) return 'Email is required';
+    if (!form.password.trim()) return 'Password is required';
+    if (form.password.length < 6) return 'Password must be at least 6 characters';
+    if (form.password !== form.confirmPassword) return 'Passwords do not match';
+    if (form.role === 'SELLER' && !form.shopName.trim()) return 'Shop name is required for sellers';
+    if (!form.termsAccepted) return 'Please accept Terms and Privacy Policy';
     return '';
   };
 
-  const validateEmail = (email) => {
-    if (!email) return 'Email is required.';
-    if (!/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email)) return 'Invalid email format.';
-    return '';
-  };
-
-  const validatePassword = (password) => {
-    if (!password) return 'Password is required.';
-    if (password.length < 6) return 'Password must be at least 6 characters.';
-    return '';
-  };
-
-  const validateConfirmPassword = (password, confirm) => {
-    if (!confirm) return 'Please confirm your password.';
-    if (password !== confirm) return 'Passwords do not match.';
-    return '';
-  };
-
-  const validatePhoneNumber = (number) => {
-    if (!number) return 'Phone number is required.';
-    if (!/^\d{7,15}$/.test(number)) return 'Phone number must be 7–15 digits.';
-    return '';
-  };
-
-  const handleCountrySelect = (country) => {
-    setSelectedCountry(country);
-    setShowCountryCodeDropdown(false);
-  };
-
-  const handlePhoneNumberChange = (e) => {
-    setPhoneNumber(e.target.value);
-    if (phoneNumberError) setPhoneNumberError('');
-  };
-
-  const handleSignup = async () => {
-    let hasError = false;
+  const handleSubmit = async (e) => {
+    e.preventDefault();
     setError('');
-    
-    const nameErr = validateName(name);
-    if (nameErr) {
-        setNameError(nameErr);
-        hasError = true;
-    }
-
-    if (signupMethod === 'email') {
-      const emailErr = validateEmail(signupEmail);
-      if (emailErr) {
-        setSignupEmailError(emailErr);
-        hasError = true;
-      }
-    } else {
-      const phoneErr = validatePhoneNumber(phoneNumber);
-      if (phoneErr) {
-        setPhoneNumberError(phoneErr);
-        hasError = true;
-      }
-    }
-
-    const passErr = validatePassword(signupPassword);
-    if (passErr) {
-      setSignupPasswordError(passErr);
-      hasError = true;
-    }
-
-    const confirmErr = validateConfirmPassword(signupPassword, confirmPassword);
-    if (confirmErr) {
-      setConfirmPasswordError(confirmErr);
-      hasError = true;
-    }
-
-    if (hasError) return;
-
-    const identifier = signupMethod === 'email' 
-      ? signupEmail 
-      : `${selectedCountry.code}${phoneNumber}`;
-
-    try {
-      // FIX: BASE_URL use karyu
-      const res = await fetch(`${BASE_URL}/request-signup-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name, 
-          email: signupMethod === 'email' ? signupEmail : null,
-          phone: signupMethod === 'phone' ? identifier : null,
-          password: signupPassword,
-          role: userType.toUpperCase()
-        })
-      });
-      
-      const data = await res.json();
-      
-      if (res.ok) {
-        setVerificationTarget(identifier);
-        setCurrentPage('verification');
-      } else {
-        setError(data.message || 'Failed to send OTP');
-      }
-    } catch (err) {
-      setError('Network error. Please try again.');
-      console.error('Signup error:', err);
-    }
-  };
-
-  useEffect(() => {
-    const handleMessage = (event) => {
-      // FIX: Security check for BASE_URL
-      if (event.origin !== BASE_URL && event.origin !== "http://localhost:5000") return;
-
-      const { user, token, error } = event.data;
-      
-      if (error) {
-        console.error("Google Login Error:", error);
-        setError("Google signup failed. Please try again.");
-        return;
-      }
-
-      if (user && token) {
-        console.log("✅ Google Auth Success. Token Received:", token);
-        login({ user, token }); // Pass object to login
-        
-        // Redirect based on role
-        if (user.role === 'ADMIN') {
-            navigate('/admin/dashboard');
-        } else {
-            navigate('/');
-        }
-      }
-    };
-
-    window.addEventListener("message", handleMessage);
-
-    return () => {
-      window.removeEventListener("message", handleMessage);
-    };
-  }, [login, navigate]); 
-
-  const handleGoogleLogin = () => {
-    // FIX: BASE_URL use karyu Google Auth link mate
-    window.open(
-      `${BASE_URL}/auth/google`,
-      'GoogleLoginPopup',
-      'width=500,height=600'
-    );
-  };
-
-  const handleCodeChange = (e, index) => {
-    const { value } = e.target;
-    if (/^\d*$/.test(value) && value.length <= 1) {
-      const newCode = [...verificationCode];
-      newCode[index] = value;
-      setVerificationCode(newCode);
-      setOtpError('');
-      if (value && index < 5) inputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleCodeKeyDown = (e, index) => {
-    if (e.key === 'Backspace' && verificationCode[index] === '' && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    const otpEntered = verificationCode.join('');
-    if (otpEntered.length !== 6) {
-      setOtpError('Please enter all 6 digits');
+    setSuccess('');
+    const validationError = validate();
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
     try {
-      // FIX: BASE_URL use karyu verify OTP mate
-      const res = await fetch(`${BASE_URL}/verify-signup-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          identifier: verificationTarget,
-          otp: otpEntered
-        })
+      setLoading(true);
+      await registerWithCredentials({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        phone: form.phone.trim(),
+        role: form.role,
+        shopName: form.shopName.trim(),
       });
-      
-      const data = await res.json();
-      
-      if (res.ok) {
-        if (data.token && data.user) {
-          login(data); 
-          navigate('/'); 
-        } else {
-          navigate('/login'); 
-        }
-      } else {
-        setOtpError(data.message || 'OTP verification failed');
-      }
+      setSuccess('Account created successfully. Please login.');
+      setTimeout(() => navigate('/login'), 900);
     } catch (err) {
-      setOtpError('Network error. Please try again.');
-      console.error('OTP verification error:', err);
+      setError(err?.response?.data?.message || 'Signup failed. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
-  useEffect(() => {
-    if (currentPage === 'verification') inputRefs.current[0]?.focus();
-  }, [currentPage]);
-
   return (
-    <div className="min-h-screen bg-white flex flex-col items-center pt-0 font-sans">
-      <style>{`html, body { margin: 0; padding: 0; overflow-x: hidden; }`}</style>
+    <div className="min-h-screen bg-[#f3f4fb] text-[#111827] px-4 sm:px-8">
+      <div className="mx-auto w-full max-w-[820px] pt-6 sm:pt-7">
+        <div className="flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2">
+            <svg width="22" height="22" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <defs>
+                <linearGradient id="signup-logo-grad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#7B5CFF" />
+                  <stop offset="100%" stopColor="#FF7E40" />
+                </linearGradient>
+              </defs>
+              <path d="M20 2L5 14H35L20 2Z" fill="url(#signup-logo-grad)" />
+              <path d="M8 16H32V30C32 32.2091 30.2091 34 28 34H12C9.79086 34 8 32.2091 8 30V16Z" fill="url(#signup-logo-grad)" fillOpacity="0.9" />
+              <path d="M20 38L17 34H23L20 38Z" fill="url(#signup-logo-grad)" />
+              <path d="M14 16V13C14 9.68629 16.6863 7 20 7C23.3137 7 26 9.68629 26 13V16" opacity="0.5" stroke="white" strokeLinecap="round" strokeWidth="2" />
+            </svg>
+            <span className="text-sm font-semibold tracking-[-0.01em] text-[#0f172a]">LocalKart</span>
+          </Link>
 
-      {currentPage === 'signup' && (
-        <div className="bg-white p-4 rounded-lg w-full max-w-md px-4 sm:px-8">
-          <h1 className="text-2xl font-bold text-center mb-4 text-gray-800">Signup</h1>
+          <p className="text-[15px] text-[#64748b]">
+            Already have an account?
+            <Link to="/login" className="ml-2 font-semibold text-[#4f46e5] hover:text-[#4338ca]">Log In</Link>
+          </p>
+        </div>
 
-          {error && <div className="mb-4 p-2 bg-red-100 text-red-700 rounded text-sm">{error}</div>}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className="mx-auto mt-14 w-full max-w-[470px] rounded-[18px] bg-[#f9fafc] border border-[#e7eaf1] shadow-[0_18px_48px_rgba(15,23,42,0.12)] px-9 sm:px-10 py-10"
+        >
+          <h1 className="text-center text-[46px] leading-none font-bold text-[#0f172a]">Create an account</h1>
+          <p className="mt-3 text-center text-[20px] text-[#64748b]">Join the largest community of local sellers and buyers</p>
 
-          <div className="flex rounded-full mb-3 gap-x-2">
-            <button
-              className={`flex-1 py-2 px-4 rounded-full ${signupMethod === 'email' ? 'border border-blue-600 text-blue-600 shadow' : 'border border-gray-300 text-gray-500'}`}
-              onClick={() => setSignupMethod('email')}
-            >
-              📧 Email
+          <div className="mt-8 grid grid-cols-2 gap-3">
+            <button type="button" className="h-12 rounded-xl border border-[#dbe1ea] bg-white text-[16px] font-medium text-[#1f2937] flex items-center justify-center gap-2">
+              <span className="material-symbols-outlined text-[#94a3b8]" style={{ fontSize: '17px' }}>mail</span>
+              Google
             </button>
-            <button
-              className={`flex-1 py-2 px-4 rounded-full ${signupMethod === 'phone' ? 'border border-blue-600 text-blue-600 shadow' : 'border border-gray-300 text-gray-500'}`}
-              onClick={() => setSignupMethod('phone')}
-            >
-              📱 Phone
+            <button type="button" className="h-12 rounded-xl border border-[#dbe1ea] bg-white text-[16px] font-medium text-[#1f2937] flex items-center justify-center gap-2">
+              <span className="material-symbols-outlined text-[#94a3b8]" style={{ fontSize: '17px' }}>apple</span>
+              Apple
             </button>
           </div>
 
-          <div className="space-y-3 mb-3 relative">
-             <input 
-                type="text" 
-                placeholder="Full Name" 
-                className={`w-full px-3 py-2 border rounded-md ${nameError ? 'border-red-500' : 'border-gray-300'}`} 
-                value={name} 
-                onChange={(e) => {
-                  setName(e.target.value);
-                  if (nameError) setNameError('');
-                }} 
-                onBlur={() => setNameError(validateName(name))}
-            />
-            {nameError && <p className="text-red-500 text-xs">{nameError}</p>}
-            
-            {signupMethod === 'email' ? (
-              <>
-                <input 
-                  type="email" 
-                  placeholder="Email" 
-                  className={`w-full px-3 py-2 border rounded-md ${signupEmailError ? 'border-red-500' : 'border-gray-300'}`} 
-                  value={signupEmail} 
-                  onChange={(e) => {
-                    setSignupEmail(e.target.value);
-                    if (signupEmailError) setSignupEmailError('');
-                  }} 
-                  onBlur={(e) => setSignupEmailError(validateEmail(e.target.value))} 
-                />
-                {signupEmailError && <p className="text-red-500 text-xs">{signupEmailError}</p>}
-              </>
-            ) : (
-              <>
-                <div className={`flex items-center w-full border rounded-md ${phoneNumberError ? 'border-red-500' : 'border-gray-300'}`}>
-                  <div className="flex items-center px-3 py-2 cursor-pointer" onClick={() => setShowCountryCodeDropdown(!showCountryCodeDropdown)}>
-                    <span className="mr-2">{selectedCountry.flag}</span>
-                    <span>{selectedCountry.code}</span>
-                  </div>
-                  <input 
-                    type="tel" 
-                    placeholder="Phone Number" 
-                    className="flex-1 px-3 py-2 border-l" 
-                    value={phoneNumber} 
-                    onChange={handlePhoneNumberChange} 
-                    onBlur={() => setPhoneNumberError(validatePhoneNumber(phoneNumber))}
-                  />
+          <div className="mt-8 flex items-center gap-3">
+            <span className="h-px flex-1 bg-[#d8dfeb]" />
+            <span className="text-[12px] tracking-[0.2em] font-semibold text-[#94a3b8]">OR USE EMAIL</span>
+            <span className="h-px flex-1 bg-[#d8dfeb]" />
+          </div>
+
+          <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
+            <div>
+              <label className="mb-2 block text-[14px] font-semibold text-[#1e293b]">Full Name</label>
+              <div className="relative">
+                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#94a3b8]" style={{ fontSize: '18px' }}>person</span>
+                <input value={form.name} onChange={(e) => handleChange('name', e.target.value)} type="text" placeholder="John Doe" className="h-12 w-full rounded-xl border border-[#dbe1ea] bg-white pl-10 pr-3 text-[16px] text-[#334155] placeholder:text-[#94a3b8] outline-none focus:ring-2 focus:ring-[#6d5df6]/20" />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-[14px] font-semibold text-[#1e293b]">Email Address</label>
+              <div className="relative">
+                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#94a3b8]" style={{ fontSize: '18px' }}>mail</span>
+                <input value={form.email} onChange={(e) => handleChange('email', e.target.value)} type="email" placeholder="name@company.com" className="h-12 w-full rounded-xl border border-[#dbe1ea] bg-white pl-10 pr-3 text-[16px] text-[#334155] placeholder:text-[#94a3b8] outline-none focus:ring-2 focus:ring-[#6d5df6]/20" />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-[14px] font-semibold text-[#1e293b]">Phone (optional)</label>
+              <div className="relative">
+                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#94a3b8]" style={{ fontSize: '18px' }}>call</span>
+                <input value={form.phone} onChange={(e) => handleChange('phone', e.target.value)} type="text" placeholder="9876543210" className="h-12 w-full rounded-xl border border-[#dbe1ea] bg-white pl-10 pr-3 text-[16px] text-[#334155] placeholder:text-[#94a3b8] outline-none focus:ring-2 focus:ring-[#6d5df6]/20" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="mb-2 block text-[14px] font-semibold text-[#1e293b]">Password</label>
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#94a3b8]" style={{ fontSize: '18px' }}>lock</span>
+                  <input value={form.password} onChange={(e) => handleChange('password', e.target.value)} type={showPassword ? 'text' : 'password'} placeholder="••••••••" className="h-12 w-full rounded-xl border border-[#dbe1ea] bg-white pl-10 pr-10 text-[16px] text-[#334155] placeholder:text-[#94a3b8] outline-none focus:ring-2 focus:ring-[#6d5df6]/20" />
+                  <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94a3b8]">
+                    <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>{showPassword ? 'visibility_off' : 'visibility'}</span>
+                  </button>
                 </div>
-                {phoneNumberError && <p className="text-red-500 text-xs">{phoneNumberError}</p>}
-                {showCountryCodeDropdown && (
-                  <div className="absolute z-10 w-full bg-white border rounded-md shadow-lg max-h-60 overflow-y-auto mt-1">
-                    {countryCodes.map((country) => (
-                      <div 
-                        key={country.code} 
-                        className="px-3 py-2 cursor-pointer hover:bg-gray-100 flex items-center" 
-                        onClick={() => handleCountrySelect(country)}
-                      >
-                        <span className="mr-2">{country.flag}</span>
-                        <span className="font-medium">{country.code}</span>
-                        <span className="ml-2 text-gray-600 text-sm">{country.name}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
+              </div>
+              <div>
+                <label className="mb-2 block text-[14px] font-semibold text-[#1e293b]">Confirm Password</label>
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#94a3b8]" style={{ fontSize: '18px' }}>lock</span>
+                  <input value={form.confirmPassword} onChange={(e) => handleChange('confirmPassword', e.target.value)} type={showConfirmPassword ? 'text' : 'password'} placeholder="••••••••" className="h-12 w-full rounded-xl border border-[#dbe1ea] bg-white pl-10 pr-10 text-[16px] text-[#334155] placeholder:text-[#94a3b8] outline-none focus:ring-2 focus:ring-[#6d5df6]/20" />
+                  <button type="button" onClick={() => setShowConfirmPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94a3b8]">
+                    <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>{showConfirmPassword ? 'visibility_off' : 'visibility'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-[14px] font-semibold text-[#1e293b]">Location</label>
+              <div className="relative">
+                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#94a3b8]" style={{ fontSize: '18px' }}>location_on</span>
+                <input value={form.location} onChange={(e) => handleChange('location', e.target.value)} type="text" placeholder="City, Country" className="h-12 w-full rounded-xl border border-[#dbe1ea] bg-white pl-10 pr-3 text-[16px] text-[#334155] placeholder:text-[#94a3b8] outline-none focus:ring-2 focus:ring-[#6d5df6]/20" />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-[14px] font-semibold text-[#1e293b]">Account Type</label>
+              <select value={form.role} onChange={(e) => handleChange('role', e.target.value)} className="h-12 w-full rounded-xl border border-[#dbe1ea] bg-white px-3 text-[16px] text-[#334155] outline-none focus:ring-2 focus:ring-[#6d5df6]/20">
+                <option value="BUYER">Buyer</option>
+                <option value="SELLER">Seller</option>
+              </select>
+            </div>
+
+            {form.role === 'SELLER' && (
+              <div>
+                <label className="mb-2 block text-[14px] font-semibold text-[#1e293b]">Shop Name</label>
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#94a3b8]" style={{ fontSize: '18px' }}>storefront</span>
+                  <input value={form.shopName} onChange={(e) => handleChange('shopName', e.target.value)} type="text" placeholder="Your shop name" className="h-12 w-full rounded-xl border border-[#dbe1ea] bg-white pl-10 pr-3 text-[16px] text-[#334155] placeholder:text-[#94a3b8] outline-none focus:ring-2 focus:ring-[#6d5df6]/20" />
+                </div>
+              </div>
             )}
 
-            <input 
-              type="password" 
-              placeholder="Create Password" 
-              className={`w-full px-3 py-2 border rounded-md ${signupPasswordError ? 'border-red-500' : 'border-gray-300'}`} 
-              value={signupPassword} 
-              onChange={(e) => {
-                setSignupPassword(e.target.value);
-                if (signupPasswordError) setSignupPasswordError('');
-              }} 
-              onBlur={() => setSignupPasswordError(validatePassword(signupPassword))} 
-            />
-            {signupPasswordError && <p className="text-red-500 text-xs">{signupPasswordError}</p>}
-
-            <input 
-              type="password" 
-              placeholder="Confirm Password" 
-              className={`w-full px-3 py-2 border rounded-md ${confirmPasswordError ? 'border-red-500' : 'border-gray-300'}`} 
-              value={confirmPassword} 
-              onChange={(e) => {
-                setConfirmPassword(e.target.value);
-                if (confirmPasswordError) setConfirmPasswordError('');
-              }} 
-              onBlur={() => setConfirmPasswordError(validateConfirmPassword(signupPassword, confirmPassword))} 
-            />
-            {confirmPasswordError && <p className="text-red-500 text-xs">{confirmPasswordError}</p>}
-          </div>
-
-          <div className="flex items-center justify-center mb-3 space-x-6">
-            <span className="text-gray-700 font-medium">I am a:</span>
-            <label className="inline-flex items-center">
-              <input 
-                type="radio" 
-                name="userType" 
-                value="buyer" 
-                checked={userType === 'buyer'} 
-                onChange={() => setUserType('buyer')} 
-                className="form-radio text-blue-600" 
-              />
-              <span className="ml-2 text-gray-700">Buyer</span>
+            <label className="flex items-start gap-2.5 pt-1 text-[13px] text-[#64748b]">
+              <input checked={form.termsAccepted} onChange={(e) => handleChange('termsAccepted', e.target.checked)} type="checkbox" className="mt-0.5 h-4 w-4 rounded border-[#dbe1ea]" />
+              <span>
+                By creating an account, I agree to the <button type="button" className="text-[#4f46e5] font-medium">Terms of Service</button> and <button type="button" className="text-[#4f46e5] font-medium">Privacy Policy</button>.
+              </span>
             </label>
-            <label className="inline-flex items-center">
-              <input 
-                type="radio" 
-                name="userType" 
-                value="seller" 
-                checked={userType === 'seller'} 
-                onChange={() => setUserType('seller')} 
-                className="form-radio text-blue-600" 
-              />
-              <span className="ml-2 text-gray-700">Seller</span>
-            </label>
-          </div>
 
-          <button 
-            onClick={handleSignup} 
-            className="w-full bg-blue-600 text-white py-2 rounded-full font-semibold text-sm hover:bg-blue-700 transition-colors"
-          >
-            Signup
-          </button>
+            {error && <p className="text-[13px] text-red-500">{error}</p>}
+            {success && <p className="text-[13px] text-green-600">{success}</p>}
 
-          <p className="text-center text-xs mt-2">
-            Already have an account?{' '}
-            <button onClick={() => navigate('/login')} className="text-blue-600 hover:underline cursor-pointer">
-              Login
-            </button>
-          </p>
-
-          <div className="flex items-center my-3">
-            <div className="flex-grow border-t border-gray-200"></div>
-            <span className="mx-3 text-gray-500 text-xs">Or</span>
-            <div className="flex-grow border-t border-gray-200"></div>
-          </div>
-
-          <div className="space-y-3">
-            <button 
-              className="w-full bg-gray-50 text-black py-2 font-medium rounded-full hover:bg-gray-100 flex items-center justify-center border border-gray-300"
-              onClick={handleGoogleLogin}
-            >
-              <img
-                src="https://developers.google.com/identity/images/g-logo.png"
-                alt="Google logo"
-                className="w-5 h-5"
-              />
-              <span className="ml-2 font-bold">Signup with Google</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {currentPage === 'verification' && (
-        <div className="bg-white p-5 rounded-lg w-full max-w-md px-4 sm:px-8 text-center shadow-md">
-          <h1 className="text-2xl font-bold mb-4 text-gray-800">Enter verification code</h1>
-          <p className="text-gray-600 mb-2">We sent a 6-digit code to</p>
-          <p className="text-gray-800 font-semibold text-lg mb-6">{verificationTarget}</p>
-
-          <div className="flex justify-center gap-x-2 mb-6">
-            {verificationCode.map((digit, index) => (
-              <input 
-                key={index} 
-                type="text" 
-                maxLength="1" 
-                className="w-12 bg-white h-14 text-center text-2xl font-bold border border-gray-300 rounded-md focus:border-blue-500 focus:ring-1 focus:ring-blue-500" 
-                value={digit} 
-                onChange={(e) => handleCodeChange(e, index)} 
-                onKeyDown={(e) => handleCodeKeyDown(e, index)} 
-                ref={(el) => (inputRefs.current[index] = el)} 
-              />
-            ))}
-          </div>
-
-          {otpError && <p className="text-red-500 text-xs mb-4">{otpError}</p>}
-
-          <button 
-            onClick={handleVerifyOtp} 
-            className="w-full bg-blue-600 text-white py-2 rounded-full font-semibold text-sm hover:bg-blue-700 transition-colors mb-4"
-          >
-            Verify
-          </button>
-
-          <button 
-            onClick={() => setCurrentPage('signup')} 
-            className="text-blue-600 hover:underline text-sm"
-          >
-            Back to signup
-          </button>
-        </div>
-      )}
+            <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.99 }} disabled={loading} type="submit" className="mt-1 h-12 w-full rounded-xl bg-gradient-to-r from-[#5f49f3] to-[#6f55f8] text-white text-[22px] font-semibold shadow-[0_8px_20px_rgba(99,73,243,0.35)]">
+              {loading ? 'Creating...' : 'Create Account →'}
+            </motion.button>
+          </form>
+        </motion.div>
+      </div>
     </div>
   );
 }

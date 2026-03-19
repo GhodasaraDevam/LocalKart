@@ -1,28 +1,8 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
 import { useAuth } from "../context/authContext.jsx";
 import Navbar from '../components/navbar.jsx';
-import { useNavigate } from 'react-router-dom';
-import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
-
-// API Service Layer
-// FIX: localhost hatavi ne BASE_URL use karyu
-const api = {
-    getUserProfile: (userId, token) => {
-        return axios.get(`${BASE_URL}/profile/${userId}`, {
-            headers: { Authorization: `Bearer ${token}` }
-        });
-    },
-    updateUserProfile: (userId, data, token) => {
-        const dataToUpdate = { ...data };
-        if (!dataToUpdate.password || dataToUpdate.password === "") {
-            delete dataToUpdate.password;
-        }
-        return axios.put(`${BASE_URL}/profile/${userId}`, dataToUpdate, {
-            headers: { Authorization: `Bearer ${token}` }
-        });
-    }
-};
+import { useToast } from '../context/ToastContext';
+import { profileService } from '../services/profileService';
 
 // --- ProfileView Component (Ahi Sudharo Karyo Chhe) ---
 const ProfileView = ({ profile, onEditClick }) => ( 
@@ -109,7 +89,7 @@ const PageContent = ({ children, title }) => ( <div className="max-w-2xl mx-auto
 // --- Main ProfilePage Component ---
 export default function ProfilePage() {
     const { user: authUser, token, loading: isAuthLoading, setAuthUser } = useAuth();
-    const navigate = useNavigate();
+    const toast = useToast();
 
     const [profile, setProfile] = useState(null);
     const [editMode, setEditMode] = useState(false);
@@ -125,8 +105,8 @@ export default function ProfilePage() {
             return;
         }
         setProfileLoading(true);
-        api.getUserProfile(authUser.id, token)
-            .then(res => setProfile(res.data))
+        profileService.getUserProfile(authUser.id)
+            .then((data) => setProfile(data))
             .catch(err => {
                 console.error("Error fetching profile:", err);
                 setError("Failed to load profile.");
@@ -141,14 +121,14 @@ export default function ProfilePage() {
         }
         setSaving(true);
         setError(null);
-        api.updateUserProfile(authUser.id, formData, token)
-            .then(res => {
-                const updatedUser = res.data.user;
+        profileService.updateUserProfile(authUser.id, formData)
+            .then((data) => {
+                const updatedUser = data?.user;
                 if (updatedUser) {
                     setProfile(updatedUser);
                     setAuthUser(prev => ({...prev, ...updatedUser}));
                     setEditMode(false);
-                    alert('Profile updated successfully!');
+                    toast.success('Profile updated successfully');
                 } else {
                     throw new Error("Invalid response structure from server.");
                 }
@@ -157,7 +137,7 @@ export default function ProfilePage() {
                 console.error("Failed to update profile:", err);
                 const errorMessage = err.response?.data?.message || err.message || "An error occurred while saving.";
                 setError(errorMessage);
-                alert(`Error: ${errorMessage}`);
+                toast.error(errorMessage);
             })
             .finally(() => {
                 setSaving(false);

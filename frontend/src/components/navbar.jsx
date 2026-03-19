@@ -1,229 +1,230 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
+import { useCart } from '../context/CartContext';
+import { useFavorites } from '../context/FavoriteContext';
+import { useDemoMode } from '../context/DemoModeContext';
 
-// --- Custom Hook (No Change) ---
-const useDetectOutsideClick = (el, initialState) => {
-    const [isActive, setIsActive] = useState(initialState);
-    
-    useEffect(() => {
-        const onClick = e => {
-            if (el.current !== null && !el.current.contains(e.target)) {
-                setIsActive(false); 
-            }
-        };
+// LocalKart Logo — gradient SVG + gradient text
+const LocalKartLogo = () => (
+  <Link to="/" className="flex items-center gap-2 shrink-0">
+    <svg fill="none" height="40" viewBox="0 0 40 40" width="40" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient gradientUnits="userSpaceOnUse" id="nav-logo-grad" x1="0" x2="40" y1="0" y2="40">
+          <stop offset="0%" stopColor="#6C4DF6" />
+          <stop offset="100%" stopColor="#FF7A18" />
+        </linearGradient>
+      </defs>
+      <path d="M20 2L5 14H35L20 2Z" fill="url(#nav-logo-grad)" />
+      <path d="M8 16H32V30C32 32.2091 30.2091 34 28 34H12C9.79086 34 8 32.2091 8 30V16Z" fill="url(#nav-logo-grad)" fillOpacity="0.9" />
+      <path d="M20 38L17 34H23L20 38Z" fill="url(#nav-logo-grad)" />
+      <path d="M14 16V13C14 9.68629 16.6863 7 20 7C23.3137 7 26 9.68629 26 13V16" opacity="0.5" stroke="white" strokeLinecap="round" strokeWidth="2" />
+    </svg>
+    <span className="text-2xl font-black tracking-tighter logo-gradient">LocalKart</span>
+  </Link>
+);
 
-        if (isActive) {
-            window.addEventListener('click', onClick);
-        }
-
-        return () => {
-            window.removeEventListener('click', onClick);
-        };
-    }, [isActive, el]);
-
-    return [isActive, setIsActive];
-};
-
-
-// --- Icon Components (No Change) ---
-const CartIcon = () => (<svg className="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>);
-const ProfileIcon = () => (<svg className="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A11.955 11.955 0 0112 15c2.486 0 4.779.755 6.879 2.046M15 10a3 3 0 11-6 0 3 3 0 016 0z" /></svg>);
-const LogoIcon = () => (<svg className="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>);
-const MenuIcon = () => (<svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16m-7 6h7" /></svg>);
-const CloseIcon = () => (<svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>);
-
-
-// --- Child Components (No Change) ---
-const Logo = () => {
-    const navigate = useNavigate();
-    return (
-        <div className="flex items-center space-x-2 cursor-pointer" onClick={() => navigate('/')}>
-            <LogoIcon />
-            <span className="text-xl font-bold text-gray-800">LocalKart</span>
-        </div>
-    );
-};
-
-// Extracted Navigation Links for reuse
-const NavLinks = ({ user, className }) => {
-    const navLinks = [
-        { path: "/", label: "Home", style: "text-gray-800 font-medium hover:text-blue-600" },
-        { path: "/categories", label: "Categories", style: "text-gray-600 hover:text-blue-600" },
-        { path: "/products", label: "Products", style: "text-gray-600 hover:text-blue-600" },
-        { path: "/contact", label: "Contact", style: "text-gray-600 hover:text-blue-600" },
-    ];
-
-    return (
-        <div className={className}>
-            {navLinks.map(link => (
-                <Link key={link.path} to={link.path} className={link.style}>{link.label}</Link>
-            ))}
-            {user?.role === 'SELLER' && (
-                <>
-                <Link to="/SellerDashboard" className="text-gray-600 hover:text-blue-600">Seller Dashboard</Link>
-                <Link to="/seller/orders" className="text-gray-600 hover:text-blue-600">My Orders</Link>
-                <Link to="/seller/order-history" className="text-gray-600 hover:text-blue-600">Order History</Link>
-                </>
-            )}
-        </div>
-    );
-};
-
-// New: Mobile Menu Component (No Change)
-const MobileMenu = ({ user, isMenuOpen, onClose }) => {
-    const menuClasses = `fixed top-0 left-0 w-64 h-full bg-white shadow-xl z-40 transform transition-transform duration-300 ease-in-out md:hidden`;
-    const transformClass = isMenuOpen ? 'translate-x-0' : '-translate-x-full';
-    const linkClasses = "block px-4 py-3 text-lg border-b border-gray-100 hover:bg-blue-50 transition";
-    const linkClassesSeller = "block px-4 py-3 text-lg border-b border-gray-100 text-blue-600 hover:bg-blue-50 transition";
-
-    return (
-        <>
-            <div className={`${menuClasses} ${transformClass}`} onClick={onClose}>
-                <div className="p-4 flex items-center justify-between border-b">
-                    <Logo />
-                    <button onClick={onClose} className="text-gray-700 hover:text-gray-900 p-2">
-                        <CloseIcon />
-                    </button>
-                </div>
-                
-                <div className="mt-4">
-                    <Link to="/" onClick={onClose} className={linkClasses}>Home</Link>
-                    <Link to="/categories" onClick={onClose} className={linkClasses}>Categories</Link>
-                    <Link to="/products" onClick={onClose} className={linkClasses}>Products</Link>
-                    <Link to="/contact" onClick={onClose} className={linkClasses}>Contact</Link>
-                    
-                    {user?.role === 'SELLER' && (
-                        <>
-                        <Link to="/SellerDashboard" onClick={onClose} className={linkClassesSeller}>Seller Dashboard</Link>
-                        <Link to="/seller/orders" onClick={onClose} className={linkClassesSeller}>My Orders</Link>
-                        <Link to="/seller/order-history" onClick={onClose} className={linkClassesSeller}>Order History</Link>
-                        </>
-                    )}
-                </div>
-            </div>
-            {isMenuOpen && <div className="fixed inset-0 bg-black opacity-30 z-30 md:hidden" onClick={onClose}></div>}
-        </>
-    );
-};
-
-
-// Updated: NavigationWrapper only handles desktop navigation
-const NavigationWrapper = ({ user }) => {
-    return (
-        // Desktop Navigation (visible only on md screens and up)
-        <nav className="hidden md:flex items-center space-x-8">
-            <NavLinks user={user} className="flex items-center space-x-8" />
-        </nav>
-    );
-}
-
-// --- ProfileDropdown Component (No Change) ---
-const ProfileDropdown = ({ user, onLogout }) => {
-    const navigate = useNavigate();
-    return (
-        <div className="absolute right-0 mt-2 w-40 bg-white border rounded-lg shadow-lg py-2 z-50">
-            <button
-                onClick={() => navigate('/profile')}
-                className="block w-full text-left px-4 py-2 hover:bg-gray-100"
-            >
-                My Profile
-            </button>
-            
-            {user?.role === 'BUYER' && (
-                <>
-                <button
-                    onClick={() => navigate('/my-orders')}
-                    className="block w-full text-left px-4 py-2 hover:bg-gray-100"
-                >
-                    My Orders
-                </button>
-                <button onClick={() => navigate('/order-history')} className="block w-full text-left px-4 py-2 hover:bg-gray-100">My Order History</button>
-                </>
-            )}
-
-            <button
-                onClick={onLogout}
-                className="block w-full text-left px-4 py-2 text-red-600 hover:bg-gray-100"
-            >
-                Logout
-            </button>
-        </div>
-    );
-};
-
-// --- UserActions Component (No Change) ---
-const UserActions = ({ user, onLogout }) => {
-    const navigate = useNavigate();
-    const dropdownRef = useRef(null);
-    const [showProfileMenu, setShowProfileMenu] = useDetectOutsideClick(dropdownRef, false);
-
-    const handleLogout = () => {
-        onLogout();
-        setShowProfileMenu(false);
-    };
-
-    if (user) {
-        return (
-            <div className="flex items-center space-x-4">
-                <button onClick={() => navigate('/cart')} className="relative p-2 rounded-full hover:bg-gray-100 transition" title="Cart">
-                    <CartIcon />
-                </button>
-                <div className="relative" ref={dropdownRef}>
-                    <button onClick={() => setShowProfileMenu(!showProfileMenu)} className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center hover:ring-2 hover:ring-blue-400 transition" title="Profile">
-                        <ProfileIcon />
-                    </button>
-                    {showProfileMenu && <ProfileDropdown user={user} onLogout={handleLogout} />}
-                </div>
-            </div>
-        );
-    }
-
-    return (
-        <div className="flex items-center space-x-4">
-            <button onClick={() => navigate('/login')} className="px-4 py-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition">Login</button>
-            <button onClick={() => navigate('/signup')} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">Sign Up</button>
-        </div>
-    );
-};
-
-
-// --- Main Navbar Component (UPDATED) ---
 const Navbar = () => {
-    const { user, logout } = useAuth();
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { user, logout } = useAuth();
+  const { totalItems } = useCart();
+  const { favoritesCount } = useFavorites();
+  const { isDemoMode, setDemoMode } = useDemoMode();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const profileRef = useRef(null);
 
-    return (
-        <header className="py-4 px-6 md:px-12 lg:px-24 flex items-center justify-between bg-white shadow-sm sticky top-0 z-50">
-            
-            {/* 1. Left Side: Hamburger Menu (Mobile) and Logo */}
-            <div className="flex items-center space-x-2 md:space-x-0">
-                {/* Mobile Menu Icon (visible only on small screens) */}
-                <button 
-                    className="p-2 md:hidden text-gray-700 hover:bg-gray-100 rounded-lg transition"
-                    onClick={() => setIsMenuOpen(true)}
-                    aria-label="Open menu"
-                >
-                    <MenuIcon />
-                </button>
-                {/* Logo */}
-                <Logo />
-            </div>
+  useEffect(() => {
+    const handler = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setShowProfileMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
 
-            {/* 2. Center: Desktop Navigation */}
-            <NavigationWrapper user={user} />
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    setSearchQuery(params.get('search') || '');
+  }, [location.pathname, location.search]);
 
-            {/* 3. Right Side: User Actions */}
-            <UserActions user={user} onLogout={logout} />
+  const navLinks = [
+    { path: '/', label: 'Home' },
+    { path: '/products', label: 'Shop Groceries' },
+    { path: '/deals', label: 'Deals' },
+    { path: '/my-orders', label: 'Orders' },
+  ];
 
-            {/* Mobile Menu Component (remains the same slide-out) */}
-            <MobileMenu 
-                user={user} 
-                isMenuOpen={isMenuOpen} 
-                onClose={() => setIsMenuOpen(false)} 
+  const handleSearch = (e) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      navigate('/products?search=' + encodeURIComponent(searchQuery.trim()));
+      return;
+    }
+    navigate('/products');
+  };
+
+  const handleLogout = () => {
+    setShowProfileMenu(false);
+    logout();
+  };
+
+  const isActive = (path) => location.pathname === path;
+  const isFavoritesRoute = location.pathname === '/products' && new URLSearchParams(location.search).get('favorites') === '1';
+
+  return (
+    <header style={{ backdropFilter: 'blur(12px)' }} className="sticky top-0 z-50 w-full bg-white/80 border-b border-[rgba(107,76,246,0.1)] px-4 md:px-10 lg:px-20 py-3 card-shimmer">
+      <div className="flex items-center justify-between max-w-7xl mx-auto gap-4">
+
+        {/* Logo */}
+        <div className="flex items-center gap-3 shrink-0">
+          <button className="p-2 lg:hidden text-slate-600 hover:bg-[rgba(107,76,246,0.08)] rounded-lg transition" onClick={() => setMobileMenuOpen(true)}>
+            <span className="material-symbols-outlined">menu</span>
+          </button>
+          <LocalKartLogo />
+        </div>
+
+        {/* Search */}
+        <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-md mx-4">
+          <div className="flex w-full items-center bg-[rgba(107,76,246,0.05)] rounded-lg px-4 py-2 border border-[rgba(107,76,246,0.1)] gap-2">
+            <span className="material-symbols-outlined text-slate-400" style={{ fontSize: '20px' }}>search</span>
+            <input
+              className="w-full bg-transparent focus:outline-none text-sm text-slate-800 placeholder:text-slate-400"
+              placeholder="Search fresh produce nearby..."
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
             />
-        </header>
-    );
+            <button type="submit" className="text-xs font-semibold text-primary hover:text-primary/80">Go</button>
+          </div>
+        </form>
+
+        {/* Desktop Nav */}
+        <nav className="hidden lg:flex items-center gap-8">
+          {navLinks.map((link) => (
+            <Link
+              key={link.path}
+              to={link.path}
+              className={isActive(link.path)
+                ? 'text-[#6b4cf6] text-sm font-semibold pb-1 bg-[#ede9fe] px-3 py-1.5 rounded-full'
+                : 'text-slate-600 hover:text-[#6b4cf6] transition-colors text-sm font-medium hover:bg-[#f2f0ff] px-3 py-1.5 rounded-full'}
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+
+        {/* Actions */}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setDemoMode(!isDemoMode)}
+            className={isDemoMode ? 'px-3 h-9 rounded-full bg-[#5f49f3] text-white text-xs font-bold tracking-wide hover-lift' : 'px-3 h-9 rounded-full border border-[#dbe1ef] text-[#4b5563] text-xs font-bold tracking-wide hover:bg-[#f7f8ff]'}
+            type="button"
+            title="Toggle Demo Mode"
+          >
+            {isDemoMode ? 'DEMO ON' : 'DEMO MODE'}
+          </button>
+          <button onClick={() => navigate('/products?favorites=1')} className={isFavoritesRoute ? 'p-2 rounded-lg bg-[rgba(107,76,246,0.15)] text-[#6b4cf6] hover:bg-[rgba(107,76,246,0.2)] transition-all relative hover-lift' : 'p-2 rounded-lg bg-[rgba(107,76,246,0.05)] text-slate-700 hover:bg-[rgba(107,76,246,0.15)] transition-all relative hover-lift'}>
+            <span className="material-symbols-outlined">favorite</span>
+            {favoritesCount > 0 && (
+              <span className="absolute top-1 right-1 w-4 h-4 bg-[#6b4cf6] text-white text-[10px] flex items-center justify-center rounded-full font-bold leading-none">
+                {favoritesCount > 9 ? '9+' : favoritesCount}
+              </span>
+            )}
+          </button>
+          <button onClick={() => navigate('/cart')} className="p-2 rounded-lg bg-[rgba(107,76,246,0.05)] text-slate-700 hover:bg-[rgba(107,76,246,0.15)] transition-all relative hover-lift">
+            <span className="material-symbols-outlined">shopping_cart</span>
+            {totalItems > 0 && (
+              <span className="absolute top-1 right-1 w-4 h-4 bg-[#6b4cf6] text-white text-[10px] flex items-center justify-center rounded-full font-bold leading-none">
+                {totalItems > 9 ? '9+' : totalItems}
+              </span>
+            )}
+          </button>
+          <div className="h-8 w-px bg-slate-200 mx-1" />
+
+          {user ? (
+            <div className="relative" ref={profileRef}>
+              <button
+                onClick={() => setShowProfileMenu(!showProfileMenu)}
+                className="w-10 h-10 rounded-full bg-[rgba(107,76,246,0.15)] border-2 border-[rgba(107,76,246,0.25)] flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-[rgba(107,76,246,0.4)] transition"
+              >
+                {user.picture
+                  ? <img src={user.picture} alt="Profile" className="w-full h-full object-cover" />
+                  : <span className="material-symbols-outlined text-[#6b4cf6]" style={{ fontSize: '22px' }}>person</span>
+                }
+              </button>
+              {showProfileMenu && (
+                <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-100 rounded-xl shadow-xl py-2 z-50">
+                  <div className="px-4 py-3 border-b border-slate-100">
+                    <p className="text-sm font-semibold text-slate-800 truncate">{user.name || 'User'}</p>
+                    <p className="text-xs text-slate-500 truncate">{user.email}</p>
+                  </div>
+                  <button onClick={() => { navigate('/profile'); setShowProfileMenu(false); }} className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-[rgba(107,76,246,0.05)] transition">My Profile</button>
+                  {user.role === 'BUYER' && (
+                    <>
+                      <button onClick={() => { navigate('/my-orders'); setShowProfileMenu(false); }} className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-[rgba(107,76,246,0.05)] transition">My Orders</button>
+                      <button onClick={() => { navigate('/order-history'); setShowProfileMenu(false); }} className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-[rgba(107,76,246,0.05)] transition">Order History</button>
+                    </>
+                  )}
+                  {user.role === 'SELLER' && (
+                    <>
+                      <button onClick={() => { navigate('/SellerDashboard'); setShowProfileMenu(false); }} className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-[rgba(107,76,246,0.05)] transition">Seller Dashboard</button>
+                      <button onClick={() => { navigate('/seller/orders'); setShowProfileMenu(false); }} className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-[rgba(107,76,246,0.05)] transition">Manage Orders</button>
+                      <button onClick={() => { navigate('/seller/order-history'); setShowProfileMenu(false); }} className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-[rgba(107,76,246,0.05)] transition">Order History</button>
+                    </>
+                  )}
+                  {user.role === 'ADMIN' && (
+                    <button onClick={() => { navigate('/admin/dashboard'); setShowProfileMenu(false); }} className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-[rgba(107,76,246,0.05)] transition">Admin Dashboard</button>
+                  )}
+                  <div className="border-t border-slate-100 mt-1 pt-1">
+                    <button onClick={handleLogout} className="block w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 transition">Logout</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button onClick={() => navigate('/login')} className="px-3 py-1.5 text-sm text-[#6b4cf6] font-medium hover:bg-[rgba(107,76,246,0.08)] rounded-lg transition hover-lift">Login</button>
+              <button onClick={() => navigate('/signup')} className="px-3 py-1.5 text-sm bg-[#6b4cf6] text-white font-medium rounded-lg hover:bg-[rgba(107,76,246,0.9)] transition btn-glow hover-lift">Sign Up</button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile Slide-out Menu */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="w-72 bg-white h-full shadow-2xl flex flex-col">
+            <div className="flex items-center justify-between p-4 border-b border-slate-100">
+              <LocalKartLogo />
+              <button onClick={() => setMobileMenuOpen(false)} className="p-2 rounded-lg hover:bg-slate-100 transition">
+                <span className="material-symbols-outlined text-slate-600">close</span>
+              </button>
+            </div>
+            <form onSubmit={(e) => { handleSearch(e); setMobileMenuOpen(false); }} className="p-4 border-b border-slate-100">
+              <div className="flex items-center bg-[rgba(107,76,246,0.05)] rounded-lg px-3 py-2 border border-[rgba(107,76,246,0.1)] gap-2">
+                <span className="material-symbols-outlined text-slate-400" style={{ fontSize: '18px' }}>search</span>
+                <input className="w-full bg-transparent text-sm focus:outline-none placeholder:text-slate-400" placeholder="Search products..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+                <button type="submit" className="text-xs font-semibold text-primary hover:text-primary/80">Go</button>
+              </div>
+            </form>
+            <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
+              {navLinks.map((link) => (
+                <Link key={link.path} to={link.path} onClick={() => setMobileMenuOpen(false)}
+                  className={'flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium transition ' + (isActive(link.path) ? 'bg-[rgba(107,76,246,0.1)] text-[#6b4cf6]' : 'text-slate-700 hover:bg-slate-50')}>
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
+          </div>
+          <div className="flex-1 bg-black/40" onClick={() => setMobileMenuOpen(false)} />
+        </div>
+      )}
+    </header>
+  );
 };
 
 export default Navbar;

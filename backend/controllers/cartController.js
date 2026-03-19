@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { sendAdminNotification, sendOrderConfirmation } from '../services/emailService.js';
 const prisma = new PrismaClient();
 
 // Add product to cart (or update quantity if it exists)
@@ -123,6 +124,85 @@ export const removeFromCart = async (req, res) => {
   }
 };
 
+// Update cart item quantity
+export const updateCartItem = async (req, res) => {
+  try {
+    const userId = req.user?.id || req.user?.userId;
+    const { productId, quantity, cartItemId } = req.body;
+
+    if (!userId) {
+      return res.status(401).json({ error: "Unauthorized: User not found" });
+    }
+
+    if (typeof quantity !== "number" || quantity < 1) {
+      return res.status(400).json({ error: "Quantity must be a number greater than 0" });
+    }
+
+    let targetItem;
+
+    if (cartItemId) {
+      targetItem = await prisma.cartItem.findFirst({
+        where: { id: parseInt(cartItemId, 10), userId },
+      });
+    } else if (productId) {
+      targetItem = await prisma.cartItem.findFirst({
+        where: { userId, productId: parseInt(productId, 10) },
+      });
+    } else {
+      return res.status(400).json({ error: "cartItemId or productId is required" });
+    }
+
+    if (!targetItem) {
+      return res.status(404).json({ error: "Cart item not found" });
+    }
+
+    const updatedItem = await prisma.cartItem.update({
+      where: { id: targetItem.id },
+      data: { quantity },
+      include: {
+        product: {
+          include: { category: true, shop: true },
+        },
+      },
+    });
+
+    res.json({ message: "Cart updated", cartItem: updatedItem });
+  } catch (error) {
+    console.error("Error updating cart item:", error);
+    res.status(500).json({ error: "Failed to update cart item", details: error.message });
+  }
+};
+
+// Remove cart item by product id (API contract helper)
+export const removeFromCartByProduct = async (req, res) => {
+  try {
+    const userId = req.user?.id || req.user?.userId;
+    const { productId } = req.body;
+
+    if (!userId) {
+      return res.status(401).json({ error: "Unauthorized: User not found" });
+    }
+
+    if (!productId) {
+      return res.status(400).json({ error: "productId is required" });
+    }
+
+    const existing = await prisma.cartItem.findFirst({
+      where: { userId, productId: parseInt(productId, 10) },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: "Cart item not found" });
+    }
+
+    await prisma.cartItem.delete({ where: { id: existing.id } });
+    res.json({ message: "Removed from cart" });
+  } catch (error) {
+    console.error("Error removing cart item by product:", error);
+    res.status(500).json({ error: "Failed to remove item", details: error.message });
+  }
+};
+
 // Checkout: Create an order from cart items
 export const checkout = async (req, res) => {
   const userId = req.user.id;
@@ -175,7 +255,18 @@ export const checkout = async (req, res) => {
           },
         },
         include: {
-          items: true,
+          items: {
+            include: {
+              product: true,
+            },
+          },
+          buyer: true,
+          seller: {
+            include: {
+              shop: true,
+            },
+          },
+          address: true,
         },
       });
 
@@ -186,6 +277,32 @@ export const checkout = async (req, res) => {
 
       return newOrder;
     });
+
+    try {
+      if (order?.buyer?.email) {
+        await sendOrderConfirmation(order.buyer.email, {
+          orderId: order.id,
+          status: order.status,
+          totalAmount: order.totalAmount,
+          items: (order.items || []).map((item) => ({
+            name: item.product?.name,
+            quantity: item.quantity,
+            price: item.price,
+          })),
+        });
+      }
+    } catch (emailError) {
+      console.error(`Order confirmation email failed for order #${order.id}:`, emailError.message);
+    }
+
+    try {
+      await sendAdminNotification(
+        `New Order Received (#${order.id})`,
+        `A new order has been placed.\nOrder ID: ${order.id}\nBuyer ID: ${order.buyerId}\nSeller ID: ${order.sellerId}\nTotal: ₹${Number(order.totalAmount).toFixed(2)}\nStatus: ${order.status}`
+      );
+    } catch (adminEmailError) {
+      console.error(`Admin notification email failed for order #${order.id}:`, adminEmailError.message);
+    }
 
     res.status(201).json({ message: 'Order placed successfully!', order });
 

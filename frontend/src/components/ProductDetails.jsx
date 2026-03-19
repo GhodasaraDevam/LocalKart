@@ -1,23 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import axios from "axios";
 import Navbar from './navbar';
 import { useAuth } from '../context/authContext';
-import { BASE_URL } from "../components/helper"; // <-- HELPER IMPORT KARYU
-
-// --- API Service Layer ---
-// FIX: localhost hatavi ne BASE_URL use karyu
-const api = {
-    getProductById: (id) => axios.get(`${BASE_URL}/products/${id}`),
-    addToCart: (productId, quantity) => {
-        const token = localStorage.getItem('token');
-        const config = {
-            withCredentials: true,
-            headers: token ? { Authorization: `Bearer ${token}` } : {}
-        };
-        return axios.post(`${BASE_URL}/cart/add`, { productId, quantity }, config);
-    }
-};
+import { buildAssetUrl } from "../components/helper";
+import { useToast } from '../context/ToastContext';
+import { useCart } from '../context/CartContext';
+import { productService } from '../services/productService';
 
 // --- Custom Hook ---
 const useProduct = (id) => {
@@ -28,8 +16,8 @@ const useProduct = (id) => {
     useEffect(() => {
         setLoading(true);
         setError(null);
-        api.getProductById(id)
-            .then(res => setProduct(res.data))
+        productService.getProductById(id)
+            .then((data) => setProduct(data))
             .catch(err => {
                 console.error('Error fetching product:', err);
                 setError(err);
@@ -59,8 +47,7 @@ const ErrorMessage = ({ message }) => <p className="text-red-500 text-lg text-ce
 const ProductImage = ({ imageUrl, name }) => (
     <div className="aspect-square ...">
         {imageUrl ? (
-            // FIX: BASE_URL use karyu image mate
-            <img src={`${BASE_URL}/${imageUrl.replace(/\\/g, '/')}`} alt={name} className="w-full h-full object-cover" />
+            <img src={buildAssetUrl(imageUrl.replace(/\\/g, '/'))} alt={name} className="w-full h-full object-cover" />
         ) : (
             <div className="text-gray-400 text-6xl">📦</div>
         )}
@@ -115,21 +102,29 @@ const ProductDetails = () => {
     const { id } = useParams();
     const navigate = useNavigate();
     const { user } = useAuth();
+    const toast = useToast();
+    const { addItem } = useCart();
     const { product, loading, error } = useProduct(id);
     const [quantity, setQuantity] = useState(1);
 
     const handleAddToCart = async () => {
-        if (!user) return navigate("/login");
-        if (!product?.id) return alert("Invalid product selected");
+        if (!user) {
+            navigate("/login");
+            return false;
+        }
+        if (!product?.id) {
+            toast.error('Invalid product selected');
+            return false;
+        }
         
         try {
-            const response = await api.addToCart(product.id, quantity);
-            alert(response.data.message || "Product added to cart!");
+            await addItem(product.id, quantity);
+            toast.success('Product added to cart');
             return true; 
         } catch (err) {
             console.error("Error adding to cart:", err.response?.data || err.message);
             const msg = err.response?.data?.error || "Failed to add product to cart";
-            alert(msg);
+            toast.error(msg);
             return false; 
         }
     };

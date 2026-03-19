@@ -52,6 +52,8 @@ model Shop {
   address     String?
   city        String?
   state       String?
+  latitude    Float?
+  longitude   Float?
   description String?
   createdAt   DateTime  @default(now())
   products    Product[]
@@ -90,6 +92,8 @@ model Address {
   state     String
   pincode   String
   country   String
+  latitude  Float?
+  longitude Float?
   user      User     @relation(fields: [userId], references: [id])
   userId    Int
   orders    Order[]

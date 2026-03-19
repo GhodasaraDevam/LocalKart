@@ -7,7 +7,22 @@ const prisma = new PrismaClient();
 export const createShop = async (req, res) => {
   try {
     const ownerId = req.user.id;
-    const { name, pincode, address, city, state } = req.body;
+    const { name, pincode, address, city, state, latitude, longitude } = req.body;
+
+    const parsedLatitude = latitude === null || latitude === undefined || latitude === ''
+      ? null
+      : Number(latitude);
+    const parsedLongitude = longitude === null || longitude === undefined || longitude === ''
+      ? null
+      : Number(longitude);
+
+    if (parsedLatitude !== null && Number.isNaN(parsedLatitude)) {
+      return res.status(400).json({ error: 'Invalid latitude value' });
+    }
+
+    if (parsedLongitude !== null && Number.isNaN(parsedLongitude)) {
+      return res.status(400).json({ error: 'Invalid longitude value' });
+    }
 
     // Check karo ke user pehlethi j shop no malik chhe ke nahi
     const existingShop = await prisma.shop.findFirst({
@@ -26,6 +41,8 @@ export const createShop = async (req, res) => {
         address,
         city,
         state,
+        latitude: parsedLatitude,
+        longitude: parsedLongitude,
         ownerId, // Shop ne user sathe jodo
       },
     });
@@ -43,7 +60,22 @@ export const createShop = async (req, res) => {
 export const updateShop = async (req, res) => {
   try {
     const ownerId = req.user.id;
-    const { name, pincode, address, city, state } = req.body;
+    const { name, pincode, address, city, state, latitude, longitude } = req.body;
+
+    const parsedLatitude = latitude === null || latitude === undefined || latitude === ''
+      ? null
+      : Number(latitude);
+    const parsedLongitude = longitude === null || longitude === undefined || longitude === ''
+      ? null
+      : Number(longitude);
+
+    if (parsedLatitude !== null && Number.isNaN(parsedLatitude)) {
+      return res.status(400).json({ error: 'Invalid latitude value' });
+    }
+
+    if (parsedLongitude !== null && Number.isNaN(parsedLongitude)) {
+      return res.status(400).json({ error: 'Invalid longitude value' });
+    }
 
     // User ni shop ne ownerId thi shodho
     const shopToUpdate = await prisma.shop.findFirst({
@@ -65,6 +97,8 @@ export const updateShop = async (req, res) => {
         address,
         city,
         state,
+        latitude: parsedLatitude,
+        longitude: parsedLongitude,
       },
     });
 
