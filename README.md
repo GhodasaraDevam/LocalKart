@@ -275,3 +275,4 @@ This project is licensed under the MIT License.
 ---
 
 **Happy Shopping with LocalKart! 🛒**
+Hitarth IS SO COOOL
